@@ -1,5 +1,7 @@
 # pushee (Flutter)
 
+[![CI](https://github.com/pusheedotio/pushee-flutter/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pusheedotio/pushee-flutter/actions/workflows/ci.yml)
+
 Push notifications for Flutter apps through [Pushee](https://pushee.io): device registration, user identity (with identity verification), tags, delivery and tap events, and rich pushes (image, action buttons) on iOS (APNs) and Android (FCM).
 
 **Pushee replaces `firebase_messaging` for push handling.** The SDK owns the iOS notification delegate and the Android `FirebaseMessagingService`. Remove `firebase_messaging` (you may keep `firebase_core` for other Firebase products); with both installed only one of them receives pushes. On iOS, Pushee talks to APNs directly and does not need Firebase at all.
