@@ -18,31 +18,39 @@ void main() {
   tearDown(() async => h.dispose());
 
   group('GET in-app-messages', () {
-    test('sends language, If-None-Match and the device headers; returns ETag',
-        () async {
-      h = Harness();
-      await h.start();
-      h.server.on('GET in-app-messages', [
-        respond(200, {'messages': []}, headers: {'etag': '"abc"'}),
-      ]);
+    test(
+      'sends language, If-None-Match and the device headers; returns ETag',
+      () async {
+        h = Harness();
+        await h.start();
+        h.server.on('GET in-app-messages', [
+          respond(200, {'messages': []}, headers: {'etag': '"abc"'}),
+        ]);
 
-      final response =
-          await h.client.fetchInAppMessages(etag: '"old"', language: 'de-AT');
-      expect(response!.outcome, ApiOutcome.success);
-      expect(response.etag, '"abc"');
+        final response = await h.client.fetchInAppMessages(
+          etag: '"old"',
+          language: 'de-AT',
+        );
+        expect(response!.outcome, ApiOutcome.success);
+        expect(response.etag, '"abc"');
 
-      final sent = h.server.to('in-app-messages').single;
-      expect(sent.method, 'GET');
-      expect(sent.request.url.path,
-          '/api/v1/sdk/devices/$subscriberId/in-app-messages');
-      expect(sent.request.url.queryParameters, {'language': 'de-AT'});
-      expect(sent.headers['If-None-Match'], '"old"');
-      expect(sent.headers['X-Pushee-App-Key'], appKey);
-      expect(sent.headers['X-Pushee-Device-Secret'],
-          h.native.store[StorageKeys.deviceSecret]);
-      expect(sent.headers.containsKey('Content-Type'), isFalse);
-      expect(sent.request.body, isEmpty);
-    });
+        final sent = h.server.to('in-app-messages').single;
+        expect(sent.method, 'GET');
+        expect(
+          sent.request.url.path,
+          '/api/v1/sdk/devices/$subscriberId/in-app-messages',
+        );
+        expect(sent.request.url.queryParameters, {'language': 'de-AT'});
+        expect(sent.headers['If-None-Match'], '"old"');
+        expect(sent.headers['X-Pushee-App-Key'], appKey);
+        expect(
+          sent.headers['X-Pushee-Device-Secret'],
+          h.native.store[StorageKeys.deviceSecret],
+        );
+        expect(sent.headers.containsKey('Content-Type'), isFalse);
+        expect(sent.request.body, isEmpty);
+      },
+    );
 
     test('no etag, no language: neither header nor query', () async {
       h = Harness();
@@ -109,8 +117,9 @@ void main() {
       await h.client.idle();
 
       final sent = h.server.to('iam-events');
-      expect(sent.map((s) => s.request.url.path).toSet(),
-          {'/api/v1/sdk/devices/$subscriberId/in-app-messages/$messageId/events'});
+      expect(sent.map((s) => s.request.url.path).toSet(), {
+        '/api/v1/sdk/devices/$subscriberId/in-app-messages/$messageId/events',
+      });
       expect(sent.map((s) => s.json).toList(), [
         {'type': 'impression'},
         {'type': 'click', 'button_id': 'upgrade'},
@@ -132,8 +141,10 @@ void main() {
 
       h.server.offline = false;
       await h.relaunch();
-      expect(h.server.to('iam-events').where((s) => s.json['type'] == 'impression'),
-          isNotEmpty);
+      expect(
+        h.server.to('iam-events').where((s) => s.json['type'] == 'impression'),
+        isNotEmpty,
+      );
       expect(h.client.outbox, isEmpty);
     });
 
@@ -178,21 +189,22 @@ void main() {
   test('push events still route to POST /sdk/events', () async {
     h = Harness();
     await h.start();
-    final response = await PusheeApi(
-      appKey: appKey,
-      client: h.server.client,
-    ).event(
-        subscriberId: subscriberId,
-        deviceSecret: 'x' * 43,
-        notificationId: notificationId,
-        type: 'clicked');
+    final response = await PusheeApi(appKey: appKey, client: h.server.client)
+        .event(
+          subscriberId: subscriberId,
+          deviceSecret: 'x' * 43,
+          notificationId: notificationId,
+          type: 'clicked',
+        );
     expect(response.outcome, ApiOutcome.success);
     expect(h.server.to('events'), hasLength(1));
     expect(h.server.to('iam-events'), isEmpty);
   });
 
   test('classify: ETag header, 304', () {
-    final r = PusheeApi.classify(http.Response('', 304, headers: {'etag': 'W/"1"'}));
+    final r = PusheeApi.classify(
+      http.Response('', 304, headers: {'etag': 'W/"1"'}),
+    );
     expect(r.outcome, ApiOutcome.notModified);
     expect(r.etag, 'W/"1"');
     expect(PusheeApi.classify(http.Response('{}', 200)).etag, isNull);
@@ -201,7 +213,10 @@ void main() {
   test('openUrl goes to the native layer', () async {
     h = Harness();
     await h.start();
-    expect(await h.client.openUrl(Uri.parse('https://example.com/a?b=1')), isTrue);
+    expect(
+      await h.client.openUrl(Uri.parse('https://example.com/a?b=1')),
+      isTrue,
+    );
     expect(h.native.openedUrls, ['https://example.com/a?b=1']);
   });
 }

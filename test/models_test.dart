@@ -69,18 +69,21 @@ void main() {
   group('payload parsing', () {
     test('iOS userInfo from the contract', () {
       expectOrderShipped(
-          PusheeNotification.fromApns(jsonDecode(payloadIos) as Map));
+        PusheeNotification.fromApns(jsonDecode(payloadIos) as Map),
+      );
     });
 
     test('Android message as the native layer forwards it', () {
       final message = jsonDecode(payloadAndroid) as Map;
       final notification = message['notification'] as Map;
-      expectOrderShipped(PusheeNotification.fromFcm({
-        'data': message['data'],
-        'title': notification['title'],
-        'body': notification['body'],
-        'image': notification['image'],
-      }));
+      expectOrderShipped(
+        PusheeNotification.fromFcm({
+          'data': message['data'],
+          'title': notification['title'],
+          'body': notification['body'],
+          'image': notification['image'],
+        }),
+      );
     });
 
     test('Android launch-intent extras: FCM keys are dropped', () {
@@ -141,26 +144,38 @@ void main() {
     test('weak or malformed secrets are invalid', () {
       expect(isValidDeviceSecret('a' * 43), isFalse);
       expect(isValidDeviceSecret('too-short'), isFalse);
-      expect(isValidDeviceSecret('k3Jx9Vb2Qm7Zt1Rw5Ys8Nc4Hd6Fg0LpAeUo+/iXzBq'),
-          isFalse);
-      expect(isValidDeviceSecret('k3Jx9Vb2Qm7Zt1Rw5Ys8Nc4Hd6Fg0LpAeUo-_iXzBq'),
-          isTrue);
+      expect(
+        isValidDeviceSecret('k3Jx9Vb2Qm7Zt1Rw5Ys8Nc4Hd6Fg0LpAeUo+/iXzBq'),
+        isFalse,
+      );
+      expect(
+        isValidDeviceSecret('k3Jx9Vb2Qm7Zt1Rw5Ys8Nc4Hd6Fg0LpAeUo-_iXzBq'),
+        isTrue,
+      );
     });
 
     test('device id is a v4 UUID within the contract rules', () {
       final id = generateDeviceId(Random(1));
       expect(
-          id,
-          matches(RegExp(
-              r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+        id,
+        matches(
+          RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+          ),
+        ),
+      );
       expect(isValidDeviceId(id), isTrue);
     });
   });
 
   group('tag validation', () {
     test('accepts strings, numbers, booleans and null', () {
-      expect(validateTags({'plan': 'pro', 'level': 7, 'ok': true, 'x': null}),
-          {'plan': 'pro', 'level': 7, 'ok': true, 'x': null});
+      expect(validateTags({'plan': 'pro', 'level': 7, 'ok': true, 'x': null}), {
+        'plan': 'pro',
+        'level': 7,
+        'ok': true,
+        'x': null,
+      });
     });
 
     test('rejects what the server rejects', () {
@@ -170,13 +185,26 @@ void main() {
       expect(() => validateTags({'bad key': 'x'}), throwsArgumentError);
       expect(() => validateTags({'k' * 65: 'x'}), throwsArgumentError);
       expect(() => validateTags({'k': 'v' * 257}), throwsArgumentError);
-      expect(() => validateTags({'k': ['a']}), throwsArgumentError);
-      expect(() => validateTags({'k': {'a': 1}}), throwsArgumentError);
       expect(
-          () => validateTags({for (var i = 0; i < 101; i++) 'k$i': null}),
-          throwsArgumentError);
-      expect(validateTags({for (var i = 0; i < 100; i++) 'k$i': 'v'}).length,
-          100);
+        () => validateTags({
+          'k': ['a'],
+        }),
+        throwsArgumentError,
+      );
+      expect(
+        () => validateTags({
+          'k': {'a': 1},
+        }),
+        throwsArgumentError,
+      );
+      expect(
+        () => validateTags({for (var i = 0; i < 101; i++) 'k$i': null}),
+        throwsArgumentError,
+      );
+      expect(
+        validateTags({for (var i = 0; i < 100; i++) 'k$i': 'v'}).length,
+        100,
+      );
     });
 
     test('external id and identity hash', () {
@@ -184,7 +212,10 @@ void main() {
       expect(() => validateExternalId(''), throwsArgumentError);
       expect(() => validateExternalId('a' * 256), throwsArgumentError);
       expect(() => validateExternalId('a\nb'), throwsArgumentError);
-      expect(validateIdentityHash(testVectorHashUpper), testVectorHashUpper.toLowerCase());
+      expect(
+        validateIdentityHash(testVectorHashUpper),
+        testVectorHashUpper.toLowerCase(),
+      );
       expect(validateIdentityHash(null), isNull);
       expect(() => validateIdentityHash('not-a-hash'), throwsArgumentError);
     });
@@ -196,15 +227,23 @@ void main() {
       for (var attempt = 0; attempt < 12; attempt++) {
         final expected = min(1000 * pow(2, attempt), 300000).toInt();
         final d = b.delay(attempt).inMilliseconds;
-        expect(d, inInclusiveRange(expected ~/ 2, expected), reason: '$attempt');
+        expect(
+          d,
+          inInclusiveRange(expected ~/ 2, expected),
+          reason: '$attempt',
+        );
       }
     });
 
     test('429 waits at least Retry-After', () {
       final b = Backoff(random: Random(3));
       final r = PusheeApi.classify(
-          http.Response('{}', 429, headers: {'retry-after': '42'}));
-      expect(b.forResponse(r, 0), greaterThanOrEqualTo(const Duration(seconds: 42)));
+        http.Response('{}', 429, headers: {'retry-after': '42'}),
+      );
+      expect(
+        b.forResponse(r, 0),
+        greaterThanOrEqualTo(const Duration(seconds: 42)),
+      );
     });
   });
 }

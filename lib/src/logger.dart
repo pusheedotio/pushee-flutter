@@ -7,7 +7,7 @@ import 'models.dart';
 /// mistake.
 class PusheeLogger {
   PusheeLogger({this.level = PusheeLogLevel.warning, PusheeLogHandler? handler})
-      : _handler = handler ?? _defaultHandler;
+    : _handler = handler ?? _defaultHandler;
 
   final PusheeLogLevel level;
   final PusheeLogHandler _handler;
@@ -24,8 +24,7 @@ class PusheeLogger {
   void error(String message) => _log(PusheeLogLevel.error, message);
 
   void _log(PusheeLogLevel messageLevel, String message) {
-    if (level == PusheeLogLevel.none ||
-        messageLevel.index < level.index) {
+    if (level == PusheeLogLevel.none || messageLevel.index < level.index) {
       return;
     }
     var safe = message;

@@ -14,6 +14,9 @@ import com.google.firebase.messaging.RemoteMessage
  *   the notification itself, with image and action buttons, and reports
  *   `received` (also when hidden). In the background FCM shows the
  *   `notification` block itself and this is not called (Firebase docs).
+ * - A silent push (data-only, `pushee_silent: "true"`) always reaches
+ *   onMessageReceived, also in the background: nothing is shown, the data
+ *   goes to Dart as `received` (persisted when no engine runs).
  */
 class PusheeMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -32,7 +35,7 @@ class PusheeMessagingService : FirebaseMessagingService() {
         notification?.imageUrl?.let { payload["image"] = it.toString() }
 
         // onMessageReceived runs on a background thread, so waiting is fine.
-        if (PusheePresentation.shouldPresent(payload)) {
+        if (!PusheeNotificationRenderer.isSilent(data) && PusheePresentation.shouldPresent(payload)) {
             PusheeNotificationRenderer.show(applicationContext, message)
         }
         PusheeEvents.emit(

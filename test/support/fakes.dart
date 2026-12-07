@@ -49,8 +49,9 @@ class FakeNative {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   void install() {
-    _messenger.setMockMethodCallHandler(MethodChannelPushee.methodChannel,
-        (call) async {
+    _messenger.setMockMethodCallHandler(MethodChannelPushee.methodChannel, (
+      call,
+    ) async {
       calls.add(call);
       final args = (call.arguments as Map?)?.cast<String, Object?>();
       switch (call.method) {
@@ -87,13 +88,16 @@ class FakeNative {
         case 'setupDefaultLiveActivities':
           if (platform != 'ios') {
             throw PlatformException(
-                code: 'unsupported_platform',
-                message: 'Live Activities are only available on iOS');
+              code: 'unsupported_platform',
+              message: 'Live Activities are only available on iOS',
+            );
           }
           return null;
         case 'openUrl':
           openedUrls.add(args!['url'] as String);
           return openUrlResult;
+        case 'setBadgeCount':
+          return null;
       }
       throw MissingPluginException(call.method);
     });
@@ -113,7 +117,10 @@ class FakeNative {
   }
 
   void uninstall() {
-    _messenger.setMockMethodCallHandler(MethodChannelPushee.methodChannel, null);
+    _messenger.setMockMethodCallHandler(
+      MethodChannelPushee.methodChannel,
+      null,
+    );
     _messenger.setMockStreamHandler(MethodChannelPushee.eventChannel, null);
     _sink = null;
   }
@@ -150,7 +157,7 @@ class FakeNative {
 /// A recorded HTTP request.
 class Sent {
   Sent(this.request)
-      : body = request.body.isEmpty ? null : jsonDecode(request.body);
+    : body = request.body.isEmpty ? null : jsonDecode(request.body);
 
   final http.Request request;
   final Object? body;
@@ -244,19 +251,29 @@ class FakeServer {
       sent.where((s) => _routeOf(s.path) == route).toList();
 }
 
-Map<String, Object?> registered({bool required = false, bool verified = false}) =>
-    {
-      'id': subscriberId,
-      'identity': {'required': required, 'verified': verified},
-    };
+Map<String, Object?> registered({
+  bool required = false,
+  bool verified = false,
+}) => {
+  'id': subscriberId,
+  'identity': {'required': required, 'verified': verified},
+};
 
-http.Response json(int status, Object body,
-        {Map<String, String> headers = const {}}) =>
-    http.Response(jsonEncode(body), status,
-        headers: {'content-type': 'application/json', ...headers});
+http.Response json(
+  int status,
+  Object body, {
+  Map<String, String> headers = const {},
+}) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: {'content-type': 'application/json', ...headers},
+);
 
-Responder respond(int status, Object body,
-        {Map<String, String> headers = const {}}) =>
+Responder respond(
+  int status,
+  Object body, {
+  Map<String, String> headers = const {},
+}) =>
     (_) => json(status, body, headers: headers);
 
 Responder respondEmpty(int status, {Map<String, String> headers = const {}}) =>
@@ -275,9 +292,11 @@ class Harness {
     this.identityHashProvider,
     this.consentRequired = false,
     this.presentationTimeout = const Duration(milliseconds: 2500),
+    this.openLaunchUrl = true,
   }) : native = FakeNative(platform: platform);
 
   final bool consentRequired;
+  final bool openLaunchUrl;
   final Duration presentationTimeout;
 
   final FakeNative native;
@@ -308,6 +327,7 @@ class Harness {
       random: Random(42),
       consentRequired: consentRequired,
       presentationTimeout: presentationTimeout,
+      openLaunchUrl: openLaunchUrl,
     );
     return _client!;
   }
@@ -332,8 +352,6 @@ class Harness {
     native.uninstall();
   }
 
-  List<String> errorLogs() => logs
-      .where((l) => l.$1 == PusheeLogLevel.error)
-      .map((l) => l.$2)
-      .toList();
+  List<String> errorLogs() =>
+      logs.where((l) => l.$1 == PusheeLogLevel.error).map((l) => l.$2).toList();
 }

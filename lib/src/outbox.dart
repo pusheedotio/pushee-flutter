@@ -79,10 +79,10 @@ class OutboxOp {
   bool hashRefreshed = false;
 
   Map<String, Object?> toJson() => {
-        'kind': kind.name,
-        'payload': payload,
-        'created_at': createdAt.toUtc().toIso8601String(),
-      };
+    'kind': kind.name,
+    'payload': payload,
+    'created_at': createdAt.toUtc().toIso8601String(),
+  };
 
   static OutboxOp? fromJson(Object? json) {
     if (json is! Map) return null;

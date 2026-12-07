@@ -46,8 +46,8 @@ void main() {
         deviceId: '3f2b8c1e-9a47-4d6e-b1c5-7e0a2d94f8aa',
         notificationsEnabled: true,
       );
-      final contract =
-          (jsonDecode(contractFirstRegistration) as Map).cast<String, Object?>();
+      final contract = (jsonDecode(contractFirstRegistration) as Map)
+          .cast<String, Object?>();
       expect(body.keys.toSet(), contract.keys.toSet());
       for (final key in [
         'platform',
@@ -69,7 +69,9 @@ void main() {
       final body = PusheeClient.registrationBody(
         deviceSecret: 'k3Jx9Vb2Qm7Zt1Rw5Ys8Nc4Hd6Fg0LpAeUo-_iXzBq',
         info: const PusheePlatformInfo(
-            platform: 'android', appIdentifier: 'com.acme.app'),
+          platform: 'android',
+          appIdentifier: 'com.acme.app',
+        ),
         token: androidToken,
         deviceId: '8c1d4e7a-2b3f-4a60-9d51-0e6f7a8b9c10',
         notificationsEnabled: false,
@@ -178,16 +180,21 @@ void main() {
       expect(r.headers['X-Pushee-App-Key'], appKey);
     }
 
-    test('POST /api/v1/sdk/devices: secret in the body, not the header',
-        () async {
-      await api.register({'device_secret': 'x' * 43, 'platform': 'ios'});
-      final r = requests.single;
-      expect(r.method, 'POST');
-      expect(r.url.toString(), 'https://pushee.io/api/v1/sdk/devices');
-      expectJsonHeaders(r);
-      expect(r.headers.containsKey('X-Pushee-Device-Secret'), isFalse);
-      expect(jsonDecode(r.body), {'device_secret': 'x' * 43, 'platform': 'ios'});
-    });
+    test(
+      'POST /api/v1/sdk/devices: secret in the body, not the header',
+      () async {
+        await api.register({'device_secret': 'x' * 43, 'platform': 'ios'});
+        final r = requests.single;
+        expect(r.method, 'POST');
+        expect(r.url.toString(), 'https://pushee.io/api/v1/sdk/devices');
+        expectJsonHeaders(r);
+        expect(r.headers.containsKey('X-Pushee-Device-Secret'), isFalse);
+        expect(jsonDecode(r.body), {
+          'device_secret': 'x' * 43,
+          'platform': 'ios',
+        });
+      },
+    );
 
     test('PUT identity sends external_id and identity_hash', () async {
       await api.identify(
@@ -201,21 +208,26 @@ void main() {
       expect(r.url.path, '/api/v1/sdk/devices/$subscriberId/identity');
       expectJsonHeaders(r);
       expect(r.headers['X-Pushee-Device-Secret'], 's' * 43);
-      expect(jsonDecode(r.body),
-          {'external_id': 'user-42', 'identity_hash': testVectorHash});
+      expect(jsonDecode(r.body), {
+        'external_id': 'user-42',
+        'identity_hash': testVectorHash,
+      });
     });
 
-    test('PUT identity on logout: the external_id key is present and null',
-        () async {
-      await api.identify(
+    test(
+      'PUT identity on logout: the external_id key is present and null',
+      () async {
+        await api.identify(
           subscriberId: subscriberId,
           deviceSecret: 's' * 43,
           externalId: null,
-          identityHash: testVectorHash);
-      final body = jsonDecode(requests.single.body) as Map;
-      expect(body, {'external_id': null});
-      expect(body.containsKey('external_id'), isTrue);
-    });
+          identityHash: testVectorHash,
+        );
+        final body = jsonDecode(requests.single.body) as Map;
+        expect(body, {'external_id': null});
+        expect(body.containsKey('external_id'), isTrue);
+      },
+    );
 
     test('PUT tags wraps the map in "tags"', () async {
       await api.tags(
@@ -228,7 +240,7 @@ void main() {
       expect(r.url.path, '/api/v1/sdk/devices/$subscriberId/tags');
       expect(r.headers['X-Pushee-Device-Secret'], 's' * 43);
       expect(jsonDecode(r.body), {
-        'tags': {'plan': 'pro', 'logged_in': true, 'level': 7, 'old': null}
+        'tags': {'plan': 'pro', 'logged_in': true, 'level': 7, 'old': null},
       });
     });
 
@@ -269,28 +281,37 @@ void main() {
   });
 
   group('response classification', () {
-    ApiResponse classify(int status, String body,
-            [Map<String, String> headers = const {}]) =>
-        PusheeApi.classify(http.Response(body, status, headers: headers));
+    ApiResponse classify(
+      int status,
+      String body, [
+      Map<String, String> headers = const {},
+    ]) => PusheeApi.classify(http.Response(body, status, headers: headers));
 
     test('maps every status of the contract table', () {
       expect(classify(201, '{"id":"x"}').outcome, ApiOutcome.success);
       expect(classify(204, '').outcome, ApiOutcome.success);
-      expect(classify(401, '{"message":"Unauthenticated."}').outcome,
-          ApiOutcome.unauthenticated);
+      expect(
+        classify(401, '{"message":"Unauthenticated."}').outcome,
+        ApiOutcome.unauthenticated,
+      );
       final limit = classify(402, jsonEncode(subscriberLimit));
       expect(limit.outcome, ApiOutcome.subscriberLimitReached);
       expect(limit.describe(), contains('code=subscriber_limit_reached'));
-      expect(classify(404, '{"message":"Not found."}').outcome,
-          ApiOutcome.notFound);
+      expect(
+        classify(404, '{"message":"Not found."}').outcome,
+        ApiOutcome.notFound,
+      );
       expect(classify(405, '{"message":"x"}').outcome, ApiOutcome.clientError);
       expect(classify(413, '<html>413</html>').outcome, ApiOutcome.clientError);
-      final invalid = classify(422,
-          '{"message":"m","errors":{"identity_hash":["Identity hash is invalid."]}}');
+      final invalid = classify(
+        422,
+        '{"message":"m","errors":{"identity_hash":["Identity hash is invalid."]}}',
+      );
       expect(invalid.outcome, ApiOutcome.invalid);
       expect(invalid.errorFields, {'identity_hash'});
-      final limited = classify(
-          429, '{"message":"Too Many Attempts."}', {'retry-after': '30'});
+      final limited = classify(429, '{"message":"Too Many Attempts."}', {
+        'retry-after': '30',
+      });
       expect(limited.outcome, ApiOutcome.rateLimited);
       expect(limited.retryAfter, const Duration(seconds: 30));
       expect(classify(503, '').outcome, ApiOutcome.server);

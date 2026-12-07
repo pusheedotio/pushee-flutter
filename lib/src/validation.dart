@@ -73,17 +73,27 @@ Map<String, Object?> validateTags(Map<String, Object?> tags) {
     throw ArgumentError.value(tags, 'tags', 'must not be empty');
   }
   if (tags.length > PusheeLimits.maxTagsPerDevice) {
-    throw ArgumentError.value(tags.length, 'tags',
-        'at most ${PusheeLimits.maxTagsPerDevice} keys per update');
+    throw ArgumentError.value(
+      tags.length,
+      'tags',
+      'at most ${PusheeLimits.maxTagsPerDevice} keys per update',
+    );
   }
   final result = <String, Object?>{};
   tags.forEach((key, value) {
     if (!_tagKeyPattern.hasMatch(key)) {
       throw ArgumentError.value(
-          key, 'tags', 'key must be 1 to 64 characters from [A-Za-z0-9_.:-]');
+        key,
+        'tags',
+        'key must be 1 to 64 characters from [A-Za-z0-9_.:-]',
+      );
     }
     if (key.toLowerCase().startsWith('pushee_')) {
-      throw ArgumentError.value(key, 'tags', 'keys starting with pushee_ are reserved');
+      throw ArgumentError.value(
+        key,
+        'tags',
+        'keys starting with pushee_ are reserved',
+      );
     }
     if (value == null || value is bool || value is num) {
       if (value is double && !value.isFinite) {
@@ -92,16 +102,22 @@ Map<String, Object?> validateTags(Map<String, Object?> tags) {
       result[key] = value;
     } else if (value is String) {
       if (value.length > PusheeLimits.tagValueMaxLength) {
-        throw ArgumentError.value(key, 'tags',
-            'value must be at most ${PusheeLimits.tagValueMaxLength} characters');
+        throw ArgumentError.value(
+          key,
+          'tags',
+          'value must be at most ${PusheeLimits.tagValueMaxLength} characters',
+        );
       }
       if (value.contains('\u0000')) {
         throw ArgumentError.value(key, 'tags', 'value must not contain NUL');
       }
       result[key] = value;
     } else {
-      throw ArgumentError.value(key, 'tags',
-          'value must be a String, num, bool or null (no lists or maps)');
+      throw ArgumentError.value(
+        key,
+        'tags',
+        'value must be a String, num, bool or null (no lists or maps)',
+      );
     }
   });
   return result;
@@ -110,16 +126,25 @@ Map<String, Object?> validateTags(Map<String, Object?> tags) {
 String validateExternalId(String externalId) {
   final trimmed = externalId.trim();
   if (trimmed.isEmpty) {
-    throw ArgumentError.value(externalId, 'externalId',
-        'must not be empty (use logout() to clear it)');
+    throw ArgumentError.value(
+      externalId,
+      'externalId',
+      'must not be empty (use logout() to clear it)',
+    );
   }
   if (trimmed.length > PusheeLimits.externalIdMaxLength) {
-    throw ArgumentError.value(externalId, 'externalId',
-        'must be at most ${PusheeLimits.externalIdMaxLength} characters');
+    throw ArgumentError.value(
+      externalId,
+      'externalId',
+      'must be at most ${PusheeLimits.externalIdMaxLength} characters',
+    );
   }
   if (_controlChars.hasMatch(trimmed)) {
     throw ArgumentError.value(
-        externalId, 'externalId', 'must not contain control characters');
+      externalId,
+      'externalId',
+      'must not contain control characters',
+    );
   }
   return trimmed;
 }
@@ -128,7 +153,8 @@ String? validateIdentityHash(String? hash) {
   if (hash == null || hash.isEmpty) return null;
   if (!_hashPattern.hasMatch(hash)) {
     throw ArgumentError(
-        'identityHash must be 64 hexadecimal characters (HMAC-SHA256)');
+      'identityHash must be 64 hexadecimal characters (HMAC-SHA256)',
+    );
   }
   return hash.toLowerCase();
 }
@@ -136,27 +162,42 @@ String? validateIdentityHash(String? hash) {
 /// Validates a custom event and returns it in wire form (`name`, and
 /// `properties` / `value` when given). Throws [ArgumentError] for anything
 /// the server would refuse with a 422.
-Map<String, Object?> validateCustomEvent(String name,
-    {Map<String, Object?>? properties, num? value}) {
+Map<String, Object?> validateCustomEvent(
+  String name, {
+  Map<String, Object?>? properties,
+  num? value,
+}) {
   if (!_eventNamePattern.hasMatch(name)) {
-    throw ArgumentError.value(name, 'name',
-        'must be 1 to 64 characters from [A-Za-z0-9_.:-]');
+    throw ArgumentError.value(
+      name,
+      'name',
+      'must be 1 to 64 characters from [A-Za-z0-9_.:-]',
+    );
   }
   if (name.toLowerCase().startsWith('pushee_')) {
     throw ArgumentError.value(
-        name, 'name', 'names starting with pushee_ are reserved');
+      name,
+      'name',
+      'names starting with pushee_ are reserved',
+    );
   }
   final result = <String, Object?>{'name': name};
   if (properties != null && properties.isNotEmpty) {
     if (properties.length > PusheeLimits.customEventMaxProperties) {
-      throw ArgumentError.value(properties.length, 'properties',
-          'at most ${PusheeLimits.customEventMaxProperties} keys');
+      throw ArgumentError.value(
+        properties.length,
+        'properties',
+        'at most ${PusheeLimits.customEventMaxProperties} keys',
+      );
     }
     final props = <String, Object?>{};
     properties.forEach((key, v) {
       if (!_tagKeyPattern.hasMatch(key)) {
-        throw ArgumentError.value(key, 'properties',
-            'key must be 1 to 64 characters from [A-Za-z0-9_.:-]');
+        throw ArgumentError.value(
+          key,
+          'properties',
+          'key must be 1 to 64 characters from [A-Za-z0-9_.:-]',
+        );
       }
       if (v == null || v is bool) {
         props[key] = v;
@@ -167,21 +208,30 @@ Map<String, Object?> validateCustomEvent(String name,
         props[key] = v;
       } else if (v is String) {
         if (v.length > PusheeLimits.customEventPropertyValueMaxLength) {
-          throw ArgumentError.value(key, 'properties',
-              'value must be at most ${PusheeLimits.customEventPropertyValueMaxLength} characters');
+          throw ArgumentError.value(
+            key,
+            'properties',
+            'value must be at most ${PusheeLimits.customEventPropertyValueMaxLength} characters',
+          );
         }
         props[key] = v;
       } else {
-        throw ArgumentError.value(key, 'properties',
-            'value must be a String, num, bool or null (no lists or maps)');
+        throw ArgumentError.value(
+          key,
+          'properties',
+          'value must be a String, num, bool or null (no lists or maps)',
+        );
       }
     });
     result['properties'] = props;
   }
   if (value != null) {
     if (!value.isFinite || value.abs() > PusheeLimits.customEventMaxAbsValue) {
-      throw ArgumentError.value(value, 'value',
-          'must be a finite number between -1e9 and 1e9');
+      throw ArgumentError.value(
+        value,
+        'value',
+        'must be a finite number between -1e9 and 1e9',
+      );
     }
     result['value'] = value;
   }
@@ -191,8 +241,11 @@ Map<String, Object?> validateCustomEvent(String name,
 /// A Live Activity id: `^[A-Za-z0-9._:-]{1,128}$`.
 String validateLiveActivityId(String activityId) {
   if (!_liveActivityIdPattern.hasMatch(activityId)) {
-    throw ArgumentError.value(activityId, 'activityId',
-        'must be 1 to 128 characters from [A-Za-z0-9._:-]');
+    throw ArgumentError.value(
+      activityId,
+      'activityId',
+      'must be 1 to 128 characters from [A-Za-z0-9._:-]',
+    );
   }
   return activityId;
 }
@@ -201,8 +254,11 @@ String validateLiveActivityId(String activityId) {
 /// `^[A-Za-z_][A-Za-z0-9_.]{0,127}$`.
 String validateLiveActivityType(String activityType) {
   if (!_liveActivityTypePattern.hasMatch(activityType)) {
-    throw ArgumentError.value(activityType, 'activityType',
-        r'must match ^[A-Za-z_][A-Za-z0-9_.]{0,127}$');
+    throw ArgumentError.value(
+      activityType,
+      'activityType',
+      r'must match ^[A-Za-z_][A-Za-z0-9_.]{0,127}$',
+    );
   }
   return activityType;
 }

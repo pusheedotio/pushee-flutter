@@ -36,7 +36,8 @@ typedef PusheeInAppClickListener = void Function(PusheeInAppClick click);
 /// app's own schemes and universal / app links back to the app).
 typedef PusheeDeepLinkHandler = FutureOr<bool> Function(Uri url);
 
-typedef InAppTimerFactory = Timer Function(Duration delay, void Function() callback);
+typedef InAppTimerFactory =
+    Timer Function(Duration delay, void Function() callback);
 
 /// What the controller needs from the SDK core. [PusheeClient] provides it
 /// in the app; tests fake it.
@@ -73,8 +74,8 @@ class InAppController {
     this.fetchInterval = const Duration(minutes: 1),
     this.sessionTimeout = const Duration(minutes: 30),
     this.maxStateEntries = 500,
-  })  : _now = clock ?? DateTime.now,
-        _timer = timer ?? Timer.new;
+  }) : _now = clock ?? DateTime.now,
+       _timer = timer ?? Timer.new;
 
   final DateTime Function() _now;
   final InAppTimerFactory _timer;
@@ -250,10 +251,14 @@ class InAppController {
       case ApiOutcome.rateLimited:
         final wait = response.retryAfter;
         if (wait != null) _retryUntil = now.add(wait);
-        backend.log.debug('In-app message fetch rate limited; using the cache.');
+        backend.log.debug(
+          'In-app message fetch rate limited; using the cache.',
+        );
       default:
-        backend.log.debug('In-app message fetch failed '
-            '(${response.describe()}); using the cache.');
+        backend.log.debug(
+          'In-app message fetch failed '
+          '(${response.describe()}); using the cache.',
+        );
     }
   }
 
@@ -315,11 +320,13 @@ class InAppController {
     for (final elapsed in thresholds) {
       final due = startedAt.add(elapsed).difference(now);
       if (due <= Duration.zero) continue;
-      _sessionTimers.add(_timer(due, () {
-        if (_sessionStartedAt == startedAt) {
-          unawaited(evaluate(const NoMoment()));
-        }
-      }));
+      _sessionTimers.add(
+        _timer(due, () {
+          if (_sessionStartedAt == startedAt) {
+            unawaited(evaluate(const NoMoment()));
+          }
+        }),
+      );
     }
   }
 
@@ -333,10 +340,13 @@ class InAppController {
   // ------------------------------------------------------------ show/close
 
   void _show(InAppBackend backend, PusheeInAppMessage message) {
-    final previous =
-        (_state[message.id] ?? InAppShownState.none).merge(message.serverState);
-    _state[message.id] =
-        InAppShownState(count: previous.count + 1, lastShownAt: _now());
+    final previous = (_state[message.id] ?? InAppShownState.none).merge(
+      message.serverState,
+    );
+    _state[message.id] = InAppShownState(
+      count: previous.count + 1,
+      lastShownAt: _now(),
+    );
     _shownThisSession.add(message.id);
     current.value = message;
     unawaited(_saveState(backend));
@@ -365,13 +375,20 @@ class InAppController {
   /// A button: reports `click`, calls the click listener, closes the
   /// message and performs the action (no extra `dismiss`).
   Future<void> buttonTapped(
-      PusheeInAppMessage message, PusheeInAppButton button) async {
+    PusheeInAppMessage message,
+    PusheeInAppButton button,
+  ) async {
     final backend = _backend;
     if (backend == null || !_close(message)) return;
     unawaited(backend.report(message.id, 'click', buttonId: button.id));
     try {
-      clickListener?.call(PusheeInAppClick(
-          messageId: message.id, buttonId: button.id, action: button.action));
+      clickListener?.call(
+        PusheeInAppClick(
+          messageId: message.id,
+          buttonId: button.id,
+          action: button.action,
+        ),
+      );
     } catch (e) {
       backend.log.warning('The in-app click listener threw ${e.runtimeType}.');
     }
@@ -389,8 +406,10 @@ class InAppController {
           final handler = deepLinkHandler;
           if (handler != null && await handler(action.url!)) return;
           if (!await backend.openUrl(action.url!)) {
-            backend.log.warning('No handler for an in-app deep link; set '
-                'Pushee.inAppMessages.setDeepLinkHandler.');
+            backend.log.warning(
+              'No handler for an in-app deep link; set '
+              'Pushee.inAppMessages.setDeepLinkHandler.',
+            );
           }
         case PusheeInAppActionType.requestPushPermission:
           await backend.requestPushPermission();
@@ -400,8 +419,10 @@ class InAppController {
           await triggerEvent(action.name!);
       }
     } catch (e) {
-      backend.log.warning('In-app button action ${action.type.wireName} '
-          'failed: ${e.runtimeType}');
+      backend.log.warning(
+        'In-app button action ${action.type.wireName} '
+        'failed: ${e.runtimeType}',
+      );
     }
   }
 
@@ -445,28 +466,33 @@ class InAppController {
   }
 
   Future<void> _saveCache(InAppBackend backend) => backend.write(
-      InAppStorageKeys.cache,
-      jsonEncode({
-        'subscriber_id': _cacheSubscriberId,
-        'etag': _etag,
-        'messages': _rawMessages,
-      }));
+    InAppStorageKeys.cache,
+    jsonEncode({
+      'subscriber_id': _cacheSubscriberId,
+      'etag': _etag,
+      'messages': _rawMessages,
+    }),
+  );
 
   Future<void> _saveState(InAppBackend backend) {
     if (_state.length > maxStateEntries) {
       final oldestFirst = _state.entries.toList()
-        ..sort((a, b) => (a.value.lastShownAt ?? DateTime(0))
-            .compareTo(b.value.lastShownAt ?? DateTime(0)));
+        ..sort(
+          (a, b) => (a.value.lastShownAt ?? DateTime(0)).compareTo(
+            b.value.lastShownAt ?? DateTime(0),
+          ),
+        );
       for (final entry in oldestFirst.take(_state.length - maxStateEntries)) {
         _state.remove(entry.key);
       }
     }
     return backend.write(
-        InAppStorageKeys.state,
-        jsonEncode({
-          'messages': {
-            for (final entry in _state.entries) entry.key: entry.value.toJson(),
-          },
-        }));
+      InAppStorageKeys.state,
+      jsonEncode({
+        'messages': {
+          for (final entry in _state.entries) entry.key: entry.value.toJson(),
+        },
+      }),
+    );
   }
 }

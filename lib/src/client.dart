@@ -15,7 +15,7 @@ import 'platform.dart';
 import 'validation.dart';
 
 /// Sent as `sdk_version` (`[0-9A-Za-z.+_-]`, at most 32 characters).
-const pusheeSdkVersion = '1.0.0+flutter';
+const pusheeSdkVersion = '1.1.0+flutter';
 
 /// Keys in the secure store. The iOS Notification Service Extension helper
 /// reads `app_key`, `subscriber_id` and `device_secret` under
@@ -40,6 +40,7 @@ abstract final class StorageKeys {
   /// `{"id": ..., "at": ISO-8601}`. Attached to custom events within
   /// [PusheeClient.attributionWindow].
   static const lastOpenedNotification = 'last_opened_notification';
+
   /// Local only: the last in-app message list (body, `ETag`, subscriber id).
   static const inAppCache = InAppStorageKeys.cache;
 
@@ -109,23 +110,25 @@ class PusheeClient {
     this.attributionWindow = const Duration(hours: 24),
     this.consentRequired = false,
     this.presentationTimeout = const Duration(milliseconds: 2500),
-  })  : _appKey = appKey,
-        _platform = platform,
-        _ownsHttpClient = httpClient == null,
-        _http = httpClient ?? http.Client(),
-        log = logger ?? PusheeLogger(),
-        bus = events ?? PusheeEventBus(),
-        _now = clock ?? DateTime.now,
-        _sleep = sleep ?? ((d) => Future<void>.delayed(d)),
-        _random = random,
-        _backoff = Backoff(random: random) {
+    this.openLaunchUrl = true,
+  }) : _appKey = appKey,
+       _platform = platform,
+       _ownsHttpClient = httpClient == null,
+       _http = httpClient ?? http.Client(),
+       log = logger ?? PusheeLogger(),
+       bus = events ?? PusheeEventBus(),
+       _now = clock ?? DateTime.now,
+       _sleep = sleep ?? ((d) => Future<void>.delayed(d)),
+       _random = random,
+       _backoff = Backoff(random: random) {
     if (appKey.trim().isEmpty) {
       throw ArgumentError.value(appKey, 'appKey', 'must not be empty');
     }
     if (appKey.startsWith('sk_')) {
       throw ArgumentError(
-          'This is a REST key (sk_...). Never ship it in an app; use the '
-          "project's public app key (pk_...).");
+        'This is a REST key (sk_...). Never ship it in an app; use the '
+        "project's public app key (pk_...).",
+      );
     }
     _api = PusheeApi(appKey: appKey, client: _http);
     log.sensitive(appKey);
@@ -167,6 +170,11 @@ class PusheeClient {
   /// notification anyway. Shorter than the native 3 s timeout, so Dart
   /// answers before the native side gives up.
   final Duration presentationTimeout;
+
+  /// When true (the default), a tap on a notification body opens its launch
+  /// URL ([PusheeNotification.launchUrl]) through the system. Action buttons
+  /// never open it.
+  final bool openLaunchUrl;
 
   /// Asked whether to show a notification that arrived in the foreground.
   PusheePresentationHandler? presentationHandler;
@@ -229,8 +237,10 @@ class PusheeClient {
     if (_allowed) _info = await _platform.initialize();
     _nativeEvents = _platform.events.listen(_onNativeEvent, onError: (_) {});
     if (!_allowed) {
-      log.info('Waiting for consent (Pushee.setConsentGiven); nothing is '
-          'sent until then.');
+      log.info(
+        'Waiting for consent (Pushee.setConsentGiven); nothing is '
+        'sent until then.',
+      );
       return;
     }
     await _boot();
@@ -253,7 +263,8 @@ class PusheeClient {
     _identityHash = await _platform.secureRead(StorageKeys.identityHash);
     log.sensitive(_identityHash);
     _blockedUntil = DateTime.tryParse(
-        await _platform.secureRead(StorageKeys.registrationBlockedUntil) ?? '');
+      await _platform.secureRead(StorageKeys.registrationBlockedUntil) ?? '',
+    );
     _outbox = [
       ...OutboxOp.decodeAll(await _platform.secureRead(StorageKeys.outbox)),
       ..._outbox,
@@ -267,9 +278,11 @@ class PusheeClient {
     try {
       token = await _platform.getToken();
     } on PusheeConfigurationException catch (e) {
-      log.error('Firebase is not configured: ${e.message}. Add the '
-          "project's google-services.json and apply the "
-          'com.google.gms.google-services Gradle plugin.');
+      log.error(
+        'Firebase is not configured: ${e.message}. Add the '
+        "project's google-services.json and apply the "
+        'com.google.gms.google-services Gradle plugin.',
+      );
     } catch (e) {
       log.warning('Could not get a push token yet: ${e.runtimeType}');
     }
@@ -277,7 +290,9 @@ class PusheeClient {
       _setToken(token);
       await register();
     } else {
-      log.debug('No push token yet; registering when the platform delivers one.');
+      log.debug(
+        'No push token yet; registering when the platform delivers one.',
+      );
     }
     _kickDrain();
   }
@@ -286,12 +301,16 @@ class PusheeClient {
     var secret = await _platform.secureRead(StorageKeys.deviceSecret);
     if (!isValidDeviceSecret(secret)) {
       if (secret != null) {
-        log.warning('The stored device secret is malformed; generating a new one.');
+        log.warning(
+          'The stored device secret is malformed; generating a new one.',
+        );
       }
       final created = generateDeviceSecret(_random);
       if (!await _persist(StorageKeys.deviceSecret, created)) {
-        log.error('Could not store the device secret in secure storage; '
-            'not registering. Retrying on the next launch.');
+        log.error(
+          'Could not store the device secret in secure storage; '
+          'not registering. Retrying on the next launch.',
+        );
         return false;
       }
       secret = created;
@@ -300,8 +319,10 @@ class PusheeClient {
     if (!isValidDeviceId(deviceId)) {
       final created = generateDeviceId(_random);
       if (!await _persist(StorageKeys.deviceId, created)) {
-        log.error('Could not store the device id in secure storage; '
-            'not registering. Retrying on the next launch.');
+        log.error(
+          'Could not store the device id in secure storage; '
+          'not registering. Retrying on the next launch.',
+        );
         return false;
       }
       deviceId = created;
@@ -340,8 +361,10 @@ class PusheeClient {
           if (_credentialsReady) unawaited(register());
         }
       case 'tokenError':
-        log.error('The platform could not issue a push token: '
-            '${event['message'] ?? 'unknown error'}');
+        log.error(
+          'The platform could not issue a push token: '
+          '${event['message'] ?? 'unknown error'}',
+        );
       case 'received':
         final notification = _parse(event['payload']);
         if (notification == null) return;
@@ -350,47 +373,132 @@ class PusheeClient {
         final inbox = _inbox;
         if (inbox != null) unawaited(inbox.refreshUnreadCountQuietly());
         final id = notification.id;
-        if (id != null && _reportedReceived.add(id)) {
+        // iOS background (silent) pushes are delivered, not reported.
+        if (id != null &&
+            event['background'] != true &&
+            _reportedReceived.add(id)) {
           // Android persists `received` while no engine runs; `at` is when
           // the push arrived, so the TTL counts from there.
           final at = event['at'];
-          unawaited(trackNotificationEvent(id, PusheeEventType.received,
-              at: at is int ? DateTime.fromMillisecondsSinceEpoch(at) : null));
+          unawaited(
+            trackNotificationEvent(
+              id,
+              PusheeEventType.received,
+              at: at is int ? DateTime.fromMillisecondsSinceEpoch(at) : null,
+            ),
+          );
         }
       case 'opened':
         final notification = _parse(event['payload']);
         if (notification == null) return;
         final actionId = event['actionId'];
-        final opened =
-            notification.withActionId(actionId is String ? actionId : null);
+        final opened = notification.withActionId(
+          actionId is String ? actionId : null,
+        );
         bus.opened.add(opened);
         final id = opened.id;
         if (id != null) {
-          unawaited(trackNotificationEvent(id, PusheeEventType.clicked,
-              action: opened.actionId));
+          unawaited(
+            trackNotificationEvent(
+              id,
+              PusheeEventType.clicked,
+              action: opened.actionId,
+            ),
+          );
         }
+        _openLaunchUrl(opened);
       case 'liveActivityToken':
         _fromNative(
-            'Live Activity token',
-            () => enterLiveActivity('${event['activityId']}',
-                '${event['activityType']}', '${event['token']}'));
+          'Live Activity token',
+          () => enterLiveActivity(
+            '${event['activityId']}',
+            '${event['activityType']}',
+            '${event['token']}',
+          ),
+        );
       case 'liveActivityEnded':
-        _fromNative('Live Activity end',
-            () => exitLiveActivity('${event['activityId']}'));
+        _fromNative(
+          'Live Activity end',
+          () => exitLiveActivity('${event['activityId']}'),
+        );
       case 'pushToStartToken':
         _fromNative(
-            'push-to-start token',
-            () => setPushToStartToken(
-                '${event['activityType']}', '${event['token']}'));
+          'push-to-start token',
+          () => setPushToStartToken(
+            '${event['activityType']}',
+            '${event['token']}',
+          ),
+        );
+    }
+  }
+
+  /// Opens the launch URL of a tapped notification body (not an action
+  /// button) unless the app turned that off. Unsafe URLs are logged and
+  /// skipped.
+  void _openLaunchUrl(PusheeNotification opened) {
+    final raw = opened.launchUrl;
+    if (!openLaunchUrl || opened.actionId != null || raw == null) return;
+    final url = safeLaunchUrl(raw);
+    if (url == null) {
+      log.warning('Not opening the launch URL of a push: unsupported URL.');
+      return;
+    }
+    unawaited(
+      openUrl(url).then((opened) {
+        if (!opened) log.warning('Nothing could open the launch URL.');
+      }),
+    );
+  }
+
+  /// The launch URL when it is safe to hand to the system: absolute, with a
+  /// scheme, not `javascript:`, `data:`, `file:` (or similar local / script
+  /// schemes). Null otherwise.
+  @visibleForTesting
+  static Uri? safeLaunchUrl(String? raw) {
+    final value = raw?.trim();
+    if (value == null || value.isEmpty) return null;
+    final Uri url;
+    try {
+      url = Uri.parse(value);
+    } on FormatException {
+      return null;
+    }
+    final scheme = url.scheme.toLowerCase();
+    if (scheme.isEmpty || _unsafeSchemes.contains(scheme)) return null;
+    if ((scheme == 'http' || scheme == 'https') && url.host.isEmpty) {
+      return null;
+    }
+    return url;
+  }
+
+  static const _unsafeSchemes = {
+    'javascript',
+    'vbscript',
+    'data',
+    'file',
+    'blob',
+    'content',
+    'about',
+  };
+
+  /// Sets the app icon badge (iOS) and the count the Notification Service
+  /// Extension adds `pushee.badge_increment` to. No-op on Android.
+  Future<void> setBadgeCount(int count) async {
+    try {
+      await _platform.setBadgeCount(count < 0 ? 0 : count);
+    } catch (e) {
+      log.warning('Could not set the badge count: ${e.runtimeType}');
     }
   }
 
   /// Runs a Live Activity call the native observer asked for; a malformed
   /// event is logged, never thrown into the event stream.
   void _fromNative(String what, Future<void> Function() call) {
-    unawaited(Future.sync(call).catchError((Object e) {
-      log.warning('Ignoring a $what from ActivityKit: ${e.runtimeType}');
-    }));
+    unawaited(
+      Future.sync(call).catchError((Object e) {
+        log.warning('Ignoring a $what from ActivityKit: ${e.runtimeType}');
+      }),
+    );
   }
 
   PusheeNotification? _parse(Object? payload) {
@@ -398,7 +506,8 @@ class PusheeClient {
     final map = payload.cast<Object?, Object?>();
     // Before consent the native layer is not initialised; an APNs payload
     // is recognised by its `aps` dictionary.
-    final ios = _info?.platform == 'ios' || (_info == null && map['aps'] is Map);
+    final ios =
+        _info?.platform == 'ios' || (_info == null && map['aps'] is Map);
     return ios
         ? PusheeNotification.fromApns(map)
         : PusheeNotification.fromFcm(map);
@@ -431,10 +540,11 @@ class PusheeClient {
       'device_id': deviceId,
       'sdk_version': pusheeSdkVersion,
       if (info.platform == 'ios')
-        'apns_environment': (apnsEnvironment ??
-                PusheeApnsEnvironment.parse(info.apnsEnvironment) ??
-                PusheeApnsEnvironment.production)
-            .wireName,
+        'apns_environment':
+            (apnsEnvironment ??
+                    PusheeApnsEnvironment.parse(info.apnsEnvironment) ??
+                    PusheeApnsEnvironment.production)
+                .wireName,
       'notifications_enabled': notificationsEnabled,
       'timezone': ?timezone,
       'language': ?language,
@@ -483,22 +593,26 @@ class PusheeClient {
     }
     final blockedUntil = _blockedUntil;
     if (blockedUntil != null && _now().isBefore(blockedUntil)) {
-      log.debug('Registration paused until ${blockedUntil.toIso8601String()} '
-          '(subscriber_limit_reached).');
+      log.debug(
+        'Registration paused until ${blockedUntil.toIso8601String()} '
+        '(subscriber_limit_reached).',
+      );
       return false;
     }
 
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
       if (!_allowed) return false;
       final enabled = await _safeNotificationsEnabled();
-      final response = await _api.register(registrationBody(
-        deviceSecret: secret,
-        info: info,
-        token: _token ?? token,
-        deviceId: deviceId,
-        notificationsEnabled: enabled,
-        apnsEnvironment: apnsEnvironment,
-      ));
+      final response = await _api.register(
+        registrationBody(
+          deviceSecret: secret,
+          info: info,
+          token: _token ?? token,
+          deviceId: deviceId,
+          notificationsEnabled: enabled,
+          apnsEnvironment: apnsEnvironment,
+        ),
+      );
       switch (response.outcome) {
         case ApiOutcome.success:
           await _onRegistered(response, enabled);
@@ -507,32 +621,42 @@ class PusheeClient {
         case ApiOutcome.server:
         case ApiOutcome.rateLimited:
           final wait = _backoff.forResponse(response, attempt);
-          log.debug('Registration failed (${response.describe()}); '
-              'retrying in ${wait.inMilliseconds} ms.');
+          log.debug(
+            'Registration failed (${response.describe()}); '
+            'retrying in ${wait.inMilliseconds} ms.',
+          );
           await _sleep(wait);
           continue;
         case ApiOutcome.unauthenticated:
           return _onRegistration401();
         case ApiOutcome.subscriberLimitReached:
           _blockedUntil = _now().add(const Duration(hours: 1));
-          await _platform.secureWrite(StorageKeys.registrationBlockedUntil,
-              _blockedUntil!.toUtc().toIso8601String());
+          await _platform.secureWrite(
+            StorageKeys.registrationBlockedUntil,
+            _blockedUntil!.toUtc().toIso8601String(),
+          );
           if (!_loggedLimit) {
             _loggedLimit = true;
-            log.error('Registration refused: code=subscriber_limit_reached. '
-                "The organization's plan admits no more devices. Not "
-                'registering this device again for at least an hour. Upgrade '
-                'the plan or delete devices in the Pushee dashboard.');
+            log.error(
+              'Registration refused: code=subscriber_limit_reached. '
+              "The organization's plan admits no more devices. Not "
+              'registering this device again for at least an hour. Upgrade '
+              'the plan or delete devices in the Pushee dashboard.',
+            );
           }
           return false;
         case ApiOutcome.notFound:
-          log.error('Registration refused (HTTP 404): no ${info.platform} '
-              'app with identifier "${info.appIdentifier}" in this project. '
-              'Add the app in the Pushee dashboard.');
+          log.error(
+            'Registration refused (HTTP 404): no ${info.platform} '
+            'app with identifier "${info.appIdentifier}" in this project. '
+            'Add the app in the Pushee dashboard.',
+          );
           return false;
         case ApiOutcome.invalid:
-          log.error('Registration refused (HTTP 422) on '
-              '${response.errorFields.join(', ')}: ${response.describe()}');
+          log.error(
+            'Registration refused (HTTP 422) on '
+            '${response.errorFields.join(', ')}: ${response.describe()}',
+          );
           return false;
         case ApiOutcome.clientError:
         case ApiOutcome.notModified:
@@ -540,8 +664,10 @@ class PusheeClient {
           return false;
       }
     }
-    log.warning('Registration did not succeed after $maxAttempts attempts; '
-        'trying again on the next foreground or token change.');
+    log.warning(
+      'Registration did not succeed after $maxAttempts attempts; '
+      'trying again on the next foreground or token change.',
+    );
     return false;
   }
 
@@ -581,21 +707,32 @@ class PusheeClient {
           )
         : const PusheeIdentityState(required: false, verified: false);
     final created = response.status == 201;
-    bus.registered.add(PusheeRegistration(
-        subscriberId: id, identity: identity, created: created));
+    bus.registered.add(
+      PusheeRegistration(
+        subscriberId: id,
+        identity: identity,
+        created: created,
+      ),
+    );
     log.info(created ? 'Device registered.' : 'Device registration refreshed.');
-    await _reidentifyIfNeeded(identity, newSubscriber: created && previous != id);
+    await _reidentifyIfNeeded(
+      identity,
+      newSubscriber: created && previous != id,
+    );
   }
 
   /// docs/sdk-contract.md: identify again when `identity.verified` is false
   /// while a user is signed in (MUST when required, SHOULD when the app uses
   /// hashes). Once per launch, never in a loop.
-  Future<void> _reidentifyIfNeeded(PusheeIdentityState identity,
-      {required bool newSubscriber}) async {
+  Future<void> _reidentifyIfNeeded(
+    PusheeIdentityState identity, {
+    required bool newSubscriber,
+  }) async {
     final externalId = _externalId;
     if (externalId == null) return;
     final usesHashes = identityHashProvider != null || _identityHash != null;
-    final needed = newSubscriber ||
+    final needed =
+        newSubscriber ||
         (!identity.verified && (identity.required || usesHashes));
     if (!needed || _identifiedThisLaunch) return;
     if (_outbox.any((op) => op.kind == OutboxKind.identity)) return;
@@ -604,16 +741,20 @@ class PusheeClient {
     if (!identity.verified && identityHashProvider != null) {
       hash = await _fetchHash(externalId) ?? hash;
     }
-    await _enqueue(OutboxOp(
-      kind: OutboxKind.identity,
-      payload: {'external_id': externalId, 'identity_hash': hash},
-      createdAt: _now(),
-    ));
+    await _enqueue(
+      OutboxOp(
+        kind: OutboxKind.identity,
+        payload: {'external_id': externalId, 'identity_hash': hash},
+        createdAt: _now(),
+      ),
+    );
   }
 
   Future<String?> _fetchHash(String externalId) async {
     try {
-      final fresh = validateIdentityHash(await identityHashProvider!(externalId));
+      final fresh = validateIdentityHash(
+        await identityHashProvider!(externalId),
+      );
       if (fresh != null && fresh != _identityHash) {
         _identityHash = fresh;
         log.sensitive(fresh);
@@ -632,8 +773,10 @@ class PusheeClient {
   Future<bool> _onRegistration401() async {
     if (_info?.platform == 'android' && !_rotatedTokenThisLaunch) {
       _rotatedTokenThisLaunch = true;
-      log.warning('This push token is registered with another device secret '
-          '(HTTP 401). Requesting a new FCM token and registering it.');
+      log.warning(
+        'This push token is registered with another device secret '
+        '(HTTP 401). Requesting a new FCM token and registering it.',
+      );
       try {
         final fresh = await _platform.rotateToken();
         if (fresh != null && fresh.isNotEmpty && fresh != _token) {
@@ -644,16 +787,18 @@ class PusheeClient {
         log.error('Could not rotate the FCM token: ${e.runtimeType}');
       }
     }
-    log.error(_info?.platform == 'ios'
-        ? 'Registration refused (HTTP 401): this APNs token is bound to a '
-            'device secret this installation no longer has (lost Keychain '
-            'item). iOS cannot be forced to issue a new token, so this device '
-            'stays unregistered until the OS rotates the token, or an '
-            'operator deletes the subscriber in the dashboard. The secret is '
-            'not regenerated.'
-        : 'Registration refused (HTTP 401): the push token is bound to another '
-            'device secret, or the app key is wrong. Giving up until the next '
-            'launch.');
+    log.error(
+      _info?.platform == 'ios'
+          ? 'Registration refused (HTTP 401): this APNs token is bound to a '
+                'device secret this installation no longer has (lost Keychain '
+                'item). iOS cannot be forced to issue a new token, so this device '
+                'stays unregistered until the OS rotates the token, or an '
+                'operator deletes the subscriber in the dashboard. The secret is '
+                'not regenerated.'
+          : 'Registration refused (HTTP 401): the push token is bound to another '
+                'device secret, or the app key is wrong. Giving up until the next '
+                'launch.',
+    );
     return false;
   }
 
@@ -729,11 +874,14 @@ class PusheeClient {
     final notification = _parse(payload);
     if (handler == null || notification == null) return true;
     try {
-      return await Future.sync(() => handler(notification))
-          .timeout(presentationTimeout);
+      return await Future.sync(
+        () => handler(notification),
+      ).timeout(presentationTimeout);
     } catch (e) {
-      log.warning('The foreground presentation handler failed or timed out '
-          '(${e.runtimeType}); showing the notification.');
+      log.warning(
+        'The foreground presentation handler failed or timed out '
+        '(${e.runtimeType}); showing the notification.',
+      );
       return true;
     }
   }
@@ -767,11 +915,13 @@ class PusheeClient {
       await _platform.secureDelete(StorageKeys.identityHash);
     }
     _identifiedThisLaunch = true;
-    await _enqueue(OutboxOp(
-      kind: OutboxKind.identity,
-      payload: {'external_id': id, 'identity_hash': hash},
-      createdAt: _now(),
-    ));
+    await _enqueue(
+      OutboxOp(
+        kind: OutboxKind.identity,
+        payload: {'external_id': id, 'identity_hash': hash},
+        createdAt: _now(),
+      ),
+    );
     _inboxOwnerChangedAfterDrain();
   }
 
@@ -783,11 +933,13 @@ class PusheeClient {
     _identityHash = null;
     await _platform.secureDelete(StorageKeys.externalId);
     await _platform.secureDelete(StorageKeys.identityHash);
-    await _enqueue(OutboxOp(
-      kind: OutboxKind.identity,
-      payload: {'external_id': null},
-      createdAt: _now(),
-    ));
+    await _enqueue(
+      OutboxOp(
+        kind: OutboxKind.identity,
+        payload: {'external_id': null},
+        createdAt: _now(),
+      ),
+    );
     _inboxOwnerChangedAfterDrain();
     if (removals.isNotEmpty) await setTags(removals);
   }
@@ -810,11 +962,13 @@ class PusheeClient {
         return;
       }
     }
-    await _enqueue(OutboxOp(
-      kind: OutboxKind.tags,
-      payload: {'tags': validated},
-      createdAt: _now(),
-    ));
+    await _enqueue(
+      OutboxOp(
+        kind: OutboxKind.tags,
+        payload: {'tags': validated},
+        createdAt: _now(),
+      ),
+    );
   }
 
   // ------------------------------------------------------- live activities
@@ -830,24 +984,30 @@ class PusheeClient {
   void _requireIos() {
     if (!_isIos) {
       throw const PusheeUnsupportedPlatformException(
-          'Live Activities are only available on iOS');
+        'Live Activities are only available on iOS',
+      );
     }
   }
 
   /// Registers (or replaces) the update token of a running Live Activity.
   Future<void> enterLiveActivity(
-      String activityId, String activityType, String token) async {
+    String activityId,
+    String activityType,
+    String token,
+  ) async {
     final id = validateLiveActivityId(activityId);
     final type = validateLiveActivityType(activityType);
     final hex = normalizeLiveActivityToken(token);
     _requireIos();
     log.sensitive(hex);
     if (_deferUntilConsent(() => enterLiveActivity(id, type, hex))) return;
-    await _enqueueLiveActivity(OutboxOp(
-      kind: OutboxKind.liveActivity,
-      payload: {'activity_id': id, 'activity_type': type, 'token': hex},
-      createdAt: _now(),
-    ));
+    await _enqueueLiveActivity(
+      OutboxOp(
+        kind: OutboxKind.liveActivity,
+        payload: {'activity_id': id, 'activity_type': type, 'token': hex},
+        createdAt: _now(),
+      ),
+    );
   }
 
   /// Removes this device's token for a Live Activity (it ended).
@@ -855,11 +1015,13 @@ class PusheeClient {
     final id = validateLiveActivityId(activityId);
     _requireIos();
     if (_deferUntilConsent(() => exitLiveActivity(id))) return;
-    await _enqueueLiveActivity(OutboxOp(
-      kind: OutboxKind.liveActivity,
-      payload: {'activity_id': id, 'token': null},
-      createdAt: _now(),
-    ));
+    await _enqueueLiveActivity(
+      OutboxOp(
+        kind: OutboxKind.liveActivity,
+        payload: {'activity_id': id, 'token': null},
+        createdAt: _now(),
+      ),
+    );
   }
 
   /// Registers the push-to-start token of an activity type (iOS 17.2+).
@@ -869,11 +1031,13 @@ class PusheeClient {
     _requireIos();
     log.sensitive(hex);
     if (_deferUntilConsent(() => setPushToStartToken(type, hex))) return;
-    await _enqueueLiveActivity(OutboxOp(
-      kind: OutboxKind.pushToStart,
-      payload: {'activity_type': type, 'token': hex},
-      createdAt: _now(),
-    ));
+    await _enqueueLiveActivity(
+      OutboxOp(
+        kind: OutboxKind.pushToStart,
+        payload: {'activity_type': type, 'token': hex},
+        createdAt: _now(),
+      ),
+    );
   }
 
   /// Removes the push-to-start token of an activity type.
@@ -881,11 +1045,13 @@ class PusheeClient {
     final type = validateLiveActivityType(activityType);
     _requireIos();
     if (_deferUntilConsent(() => removePushToStartToken(type))) return;
-    await _enqueueLiveActivity(OutboxOp(
-      kind: OutboxKind.pushToStart,
-      payload: {'activity_type': type, 'token': null},
-      createdAt: _now(),
-    ));
+    await _enqueueLiveActivity(
+      OutboxOp(
+        kind: OutboxKind.pushToStart,
+        payload: {'activity_type': type, 'token': null},
+        createdAt: _now(),
+      ),
+    );
   }
 
   /// iOS 16.1+: lets the native layer observe ActivityKit for the default
@@ -897,17 +1063,24 @@ class PusheeClient {
 
   /// Only the latest change per activity id / activity type matters.
   Future<void> _enqueueLiveActivity(OutboxOp op) {
-    final key =
-        op.kind == OutboxKind.liveActivity ? 'activity_id' : 'activity_type';
-    _outbox.removeWhere((o) =>
-        o.kind == op.kind &&
-        o.payload[key] == op.payload[key] &&
-        !_isInFlight(o));
+    final key = op.kind == OutboxKind.liveActivity
+        ? 'activity_id'
+        : 'activity_type';
+    _outbox.removeWhere(
+      (o) =>
+          o.kind == op.kind &&
+          o.payload[key] == op.payload[key] &&
+          !_isInFlight(o),
+    );
     return _enqueue(op);
   }
 
-  Future<void> trackNotificationEvent(String notificationId, PusheeEventType type,
-      {String? action, DateTime? at}) async {
+  Future<void> trackNotificationEvent(
+    String notificationId,
+    PusheeEventType type, {
+    String? action,
+    DateTime? at,
+  }) async {
     if (!_allowed) {
       // Events are dropped, not kept: they only matter close to the push.
       log.debug('No consent; dropping a ${type.wireName} event.');
@@ -921,20 +1094,23 @@ class PusheeClient {
     if (type != PusheeEventType.received) {
       await _rememberOpened(notificationId);
     }
-    final safeAction = action != null &&
+    final safeAction =
+        action != null &&
             action.isNotEmpty &&
             action.length <= PusheeLimits.eventActionMaxLength
         ? action
         : null;
-    await _enqueue(OutboxOp(
-      kind: OutboxKind.event,
-      payload: {
-        'notification': notificationId,
-        'type': type.wireName,
-        'action': ?safeAction,
-      },
-      createdAt: at ?? _now(),
-    ));
+    await _enqueue(
+      OutboxOp(
+        kind: OutboxKind.event,
+        payload: {
+          'notification': notificationId,
+          'type': type.wireName,
+          'action': ?safeAction,
+        },
+        createdAt: at ?? _now(),
+      ),
+    );
   }
 
   /// Queues a custom app event (`POST /sdk/devices/{id}/events`). Throws
@@ -942,9 +1118,16 @@ class PusheeClient {
   /// never queued. Events are sent in batches of up to 50 once the device is
   /// registered, survive an app kill and are dropped after
   /// [customEventTtl]. Without consent they are dropped.
-  Future<void> trackEvent(String name,
-      {Map<String, Object?>? properties, num? value}) async {
-    final event = validateCustomEvent(name, properties: properties, value: value);
+  Future<void> trackEvent(
+    String name, {
+    Map<String, Object?>? properties,
+    num? value,
+  }) async {
+    final event = validateCustomEvent(
+      name,
+      properties: properties,
+      value: value,
+    );
     if (!_allowed) {
       log.debug('No consent; dropping the custom event "$name".');
       return;
@@ -972,13 +1155,15 @@ class PusheeClient {
       _kickDrain();
       return;
     }
-    await _enqueue(OutboxOp(
-      kind: OutboxKind.customEvents,
-      payload: {
-        'events': [event],
-      },
-      createdAt: _now(),
-    ));
+    await _enqueue(
+      OutboxOp(
+        kind: OutboxKind.customEvents,
+        payload: {
+          'events': [event],
+        },
+        createdAt: _now(),
+      ),
+    );
   }
 
   // ------------------------------------------------------------- in-app
@@ -991,7 +1176,10 @@ class PusheeClient {
   /// or may not send. A 401 registers again once and retries once
   /// (docs/in-app-messages.md, client algorithm step 2); every other
   /// outcome is returned for the caller to fall back to its cache.
-  Future<ApiResponse?> fetchInAppMessages({String? etag, String? language}) async {
+  Future<ApiResponse?> fetchInAppMessages({
+    String? etag,
+    String? language,
+  }) async {
     for (var attempt = 0; attempt < 2; attempt++) {
       final subscriberId = _subscriberId;
       final secret = _secret;
@@ -1005,8 +1193,10 @@ class PusheeClient {
       if (response.outcome != ApiOutcome.unauthenticated || attempt > 0) {
         return response;
       }
-      log.info('In-app message fetch got HTTP 401; registering again and '
-          'retrying once.');
+      log.info(
+        'In-app message fetch got HTTP 401; registering again and '
+        'retrying once.',
+      );
       if (!await register()) return response;
     }
     return null;
@@ -1014,8 +1204,11 @@ class PusheeClient {
 
   /// Queues an in-app message event (`impression`, `click` with
   /// [buttonId], `dismiss`) in the outbox. Dropped without consent.
-  Future<void> trackInAppEvent(String messageId, String type,
-      {String? buttonId}) async {
+  Future<void> trackInAppEvent(
+    String messageId,
+    String type, {
+    String? buttonId,
+  }) async {
     if (!_allowed) {
       log.debug('No consent; dropping an in-app $type event.');
       return;
@@ -1025,17 +1218,20 @@ class PusheeClient {
       log.warning('Ignoring an in-app event with an invalid message id.');
       return;
     }
-    final safeButton = type == 'click' &&
+    final safeButton =
+        type == 'click' &&
             buttonId != null &&
             buttonId.isNotEmpty &&
             buttonId.length <= 32
         ? buttonId
         : null;
-    await _enqueue(OutboxOp(
-      kind: OutboxKind.inAppEvent,
-      payload: {'message': messageId, 'type': type, 'button_id': ?safeButton},
-      createdAt: _now(),
-    ));
+    await _enqueue(
+      OutboxOp(
+        kind: OutboxKind.inAppEvent,
+        payload: {'message': messageId, 'type': type, 'button_id': ?safeButton},
+        createdAt: _now(),
+      ),
+    );
   }
 
   Future<void> _rememberOpened(String notificationId) async {
@@ -1043,11 +1239,12 @@ class PusheeClient {
     _lastOpenedAt = _now();
     if (!_credentialsReady) return;
     await _platform.secureWrite(
-        StorageKeys.lastOpenedNotification,
-        jsonEncode({
-          'id': notificationId,
-          'at': _lastOpenedAt!.toUtc().toIso8601String(),
-        }));
+      StorageKeys.lastOpenedNotification,
+      jsonEncode({
+        'id': notificationId,
+        'at': _lastOpenedAt!.toUtc().toIso8601String(),
+      }),
+    );
   }
 
   Future<void> _loadLastOpened() async {
@@ -1074,7 +1271,8 @@ class PusheeClient {
 
   /// Drops the oldest queued custom events beyond [maxCustomEvents].
   void _trimCustomEvents() {
-    var excess = _outbox
+    var excess =
+        _outbox
             .where((o) => o.kind == OutboxKind.customEvents)
             .fold<int>(0, (n, o) => n + (o.payload['events'] as List).length) -
         maxCustomEvents;
@@ -1147,7 +1345,9 @@ class PusheeClient {
     final inbox = _inbox;
     if (inbox == null) return;
     final drain = _drain;
-    unawaited((drain ?? Future<void>.value()).then((_) => inbox.ownerChanged()));
+    unawaited(
+      (drain ?? Future<void>.value()).then((_) => inbox.ownerChanged()),
+    );
   }
 
   /// Runs one inbox request: network / 5xx / 429 retried with backoff (at
@@ -1175,16 +1375,20 @@ class PusheeClient {
           attempt < inboxMaxAttempts - 1 &&
           (retryAfter == null || retryAfter <= inboxMaxRetryAfter)) {
         final wait = _backoff.forResponse(response, attempt);
-        log.debug('Inbox request failed (${response.describe()}); '
-            'retrying in ${wait.inMilliseconds} ms.');
+        log.debug(
+          'Inbox request failed (${response.describe()}); '
+          'retrying in ${wait.inMilliseconds} ms.',
+        );
         attempt++;
         await _sleep(wait);
         continue;
       }
       if (response.outcome == ApiOutcome.unauthenticated && !reregistered) {
         reregistered = true;
-        log.info('Inbox request got HTTP 401; registering again and '
-            'retrying once.');
+        log.info(
+          'Inbox request got HTTP 401; registering again and '
+          'retrying once.',
+        );
         if (await register()) continue;
       }
       if (response.outcome == ApiOutcome.unauthenticated) {
@@ -1205,12 +1409,14 @@ class PusheeClient {
       ApiOutcome.subscriberLimitReached ||
       ApiOutcome.clientError ||
       ApiOutcome.notModified ||
-      ApiOutcome.success =>
-        PusheeInboxErrorKind.clientError,
+      ApiOutcome.success => PusheeInboxErrorKind.clientError,
     };
     final message = response.json?['message'];
-    return PusheeInboxException(kind,
-        status: response.status, message: message is String ? message : null);
+    return PusheeInboxException(
+      kind,
+      status: response.status,
+      message: message is String ? message : null,
+    );
   }
 
   // ---------------------------------------------------------------- outbox
@@ -1222,14 +1428,17 @@ class PusheeClient {
     if (op.kind == OutboxKind.identity) {
       // Only the latest identity matters.
       _outbox.removeWhere(
-          (o) => o.kind == OutboxKind.identity && !_isInFlight(o));
+        (o) => o.kind == OutboxKind.identity && !_isInFlight(o),
+      );
     }
     _outbox.add(op);
     if (op.kind == OutboxKind.customEvents) _trimCustomEvents();
     while (_outbox.length > maxOutbox) {
-      final dropIndex = _outbox.indexWhere((o) =>
-          (o.kind.isEvent || o.kind == OutboxKind.customEvents) &&
-          !_isInFlight(o));
+      final dropIndex = _outbox.indexWhere(
+        (o) =>
+            (o.kind.isEvent || o.kind == OutboxKind.customEvents) &&
+            !_isInFlight(o),
+      );
       _outbox.removeAt(dropIndex >= 0 ? dropIndex : 0);
     }
     await _saveOutbox();
@@ -1241,7 +1450,10 @@ class PusheeClient {
     if (_outbox.isEmpty) {
       await _platform.secureDelete(StorageKeys.outbox);
     } else {
-      await _platform.secureWrite(StorageKeys.outbox, OutboxOp.encodeAll(_outbox));
+      await _platform.secureWrite(
+        StorageKeys.outbox,
+        OutboxOp.encodeAll(_outbox),
+      );
     }
   }
 
@@ -1299,8 +1511,10 @@ class PusheeClient {
       }
       if (response.isRetryable) {
         if (op.attempts >= maxAttempts - 1) {
-          log.warning('${op.kind.name} request failed ${op.attempts + 1} times '
-              '(${response.describe()}); keeping it for later.');
+          log.warning(
+            '${op.kind.name} request failed ${op.attempts + 1} times '
+            '(${response.describe()}); keeping it for later.',
+          );
           return;
         }
         final wait = _backoff.forResponse(response, op.attempts);
@@ -1312,8 +1526,10 @@ class PusheeClient {
         // Deactivated device or secret mismatch: register again (that
         // reactivates the device), then retry once.
         op.reregistered = true;
-        log.info('${op.kind.name} request got HTTP 401; registering again '
-            'and retrying once.');
+        log.info(
+          '${op.kind.name} request got HTTP 401; registering again '
+          'and retrying once.',
+        );
         if (await register()) continue;
       }
       if (response.outcome == ApiOutcome.invalid &&
@@ -1326,17 +1542,21 @@ class PusheeClient {
         final previous = op.payload['identity_hash'];
         final fresh = await _fetchHash(op.payload['external_id'] as String);
         if (fresh != null && fresh != previous) {
-          log.info('Identity hash refused (HTTP 422); retrying once with a '
-              'fresh hash from the identity hash provider.');
+          log.info(
+            'Identity hash refused (HTTP 422); retrying once with a '
+            'fresh hash from the identity hash provider.',
+          );
           op.payload = {...op.payload, 'identity_hash': fresh};
           continue;
         }
       }
       _outbox.remove(op);
       await _saveOutbox();
-      log.error('${op.kind.name} request refused (${response.describe()}'
-          '${response.errorFields.isEmpty ? '' : ' on ${response.errorFields.join(', ')}'}); '
-          'dropped.');
+      log.error(
+        '${op.kind.name} request refused (${response.describe()}'
+        '${response.errorFields.isEmpty ? '' : ' on ${response.errorFields.join(', ')}'}); '
+        'dropped.',
+      );
     }
   }
 
@@ -1452,47 +1672,65 @@ class _ClientInboxSource implements PusheeInboxSource {
 
   PusheeApi get _api => _client._api;
 
-  static const _invalid =
-      PusheeInboxException(PusheeInboxErrorKind.invalidResponse);
+  static const _invalid = PusheeInboxException(
+    PusheeInboxErrorKind.invalidResponse,
+  );
 
   @override
-  Future<PusheeInboxPage> list(
-      {int? limit, String? cursor, bool unreadOnly = false}) async {
-    final response = await _client._inboxCall((s, secret) => _api.inboxList(
+  Future<PusheeInboxPage> list({
+    int? limit,
+    String? cursor,
+    bool unreadOnly = false,
+  }) async {
+    final response = await _client._inboxCall(
+      (s, secret) => _api.inboxList(
         subscriberId: s,
         deviceSecret: secret,
         limit: limit,
         cursor: cursor,
-        unreadOnly: unreadOnly));
+        unreadOnly: unreadOnly,
+      ),
+    );
     return PusheeInboxPage.tryParse(response.json) ?? (throw _invalid);
   }
 
   @override
   Future<int> unreadCount() async {
-    final response = await _client._inboxCall((s, secret) =>
-        _api.inboxUnreadCount(subscriberId: s, deviceSecret: secret));
+    final response = await _client._inboxCall(
+      (s, secret) =>
+          _api.inboxUnreadCount(subscriberId: s, deviceSecret: secret),
+    );
     final count = response.json?['unread_count'];
     if (count is! int) throw _invalid;
     return count < 0 ? 0 : count;
   }
 
   @override
-  Future<PusheeInboxMessage> markRead(String messageId) => _setRead(messageId, true);
+  Future<PusheeInboxMessage> markRead(String messageId) =>
+      _setRead(messageId, true);
 
   @override
   Future<PusheeInboxMessage> markUnread(String messageId) =>
       _setRead(messageId, false);
 
   Future<PusheeInboxMessage> _setRead(String messageId, bool read) async {
-    final response = await _client._inboxCall((s, secret) => _api.inboxSetRead(
-        subscriberId: s, deviceSecret: secret, messageId: messageId, read: read));
+    final response = await _client._inboxCall(
+      (s, secret) => _api.inboxSetRead(
+        subscriberId: s,
+        deviceSecret: secret,
+        messageId: messageId,
+        read: read,
+      ),
+    );
     return PusheeInboxMessage.tryParse(response.json) ?? (throw _invalid);
   }
 
   @override
   Future<int> markAllRead() async {
-    final response = await _client._inboxCall((s, secret) =>
-        _api.inboxMarkAllRead(subscriberId: s, deviceSecret: secret));
+    final response = await _client._inboxCall(
+      (s, secret) =>
+          _api.inboxMarkAllRead(subscriberId: s, deviceSecret: secret),
+    );
     final count = response.json?['unread_count'];
     return count is int && count > 0 ? count : 0;
   }
@@ -1500,8 +1738,12 @@ class _ClientInboxSource implements PusheeInboxSource {
   @override
   Future<void> delete(String messageId) async {
     await _client._inboxCall(
-        (s, secret) => _api.inboxDelete(
-            subscriberId: s, deviceSecret: secret, messageId: messageId),
-        notFoundIsSuccess: true);
+      (s, secret) => _api.inboxDelete(
+        subscriberId: s,
+        deviceSecret: secret,
+        messageId: messageId,
+      ),
+      notFoundIsSuccess: true,
+    );
   }
 }

@@ -1,3 +1,28 @@
+## 1.1.0
+
+* Launch URL: a tap on a notification body (not an action button) opens the
+  push's launch URL (`pushee.url` / `pushee_url`) through the system, http(s)
+  in the browser or the app that claims it, other schemes as a deep link.
+  `javascript:`, `data:`, `file:` and unparsable URLs are logged and skipped.
+  New option `Pushee.init(openLaunchUrl: true)` (pass false to handle it
+  yourself) and new field `PusheeNotification.launchUrl`. `clicked` is
+  reported as before.
+* Android: `pushee_url` is no longer stripped from `PusheeNotification.data`.
+* Silent push: new field `PusheeNotification.silent`. Silent pushes show
+  nothing and arrive in `Pushee.onNotificationReceived` with their data;
+  on iOS through `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)`
+  (needs the Remote notifications background mode; not reported as
+  `received`, as before), on Android through `onMessageReceived`.
+* Android: notifications the SDK renders (foreground) get the large icon
+  (`pushee_large_icon`: drawable name or https image), the group
+  (`pushee_group`) and a summary notification (`pushee_group_summary`) once
+  the group shows more than one notification.
+* iOS badge increment: the Notification Service Extension applies
+  `pushee.badge_increment` to a count shared with the app through the App
+  Group named by `PusheeAppGroup` (never below 0) and records `aps.badge`.
+  New `Pushee.setBadgeCount(int)` sets the app icon badge and that count
+  (no-op on Android). Update your copy of `NotificationService.swift`.
+
 ## 1.0.0
 
 * First public release on pub.dev.

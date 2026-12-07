@@ -5,12 +5,15 @@
 // generated NotificationService.swift with this file). It has no
 // dependencies besides the iOS SDK.
 //
-// It does the three jobs docs/sdk-contract.md gives the extension:
+// It does the jobs docs/sdk-contract.md gives the extension:
 //   1. downloads `pushee.image` and attaches it,
 //   2. registers a UNNotificationCategory for `pushee.actions` (the payload
 //      has no aps.category) and sets the content's categoryIdentifier,
 //   3. reports `received` (the only place it can be reported for a push that
-//      arrives while the app is not in the foreground).
+//      arrives while the app is not in the foreground),
+//   4. applies `pushee.badge_increment` to the badge count it shares with the
+//      app (never below 0) and sets the content's badge; `aps.badge` (badge
+//      set / clear) is recorded as the new count.
 //
 // Requirements (see the README, "Rich push on iOS"):
 //   - The app and the extension share a Keychain access group (Keychain
@@ -19,6 +22,10 @@
 //     `$(AppIdentifierPrefix)com.acme.shared`. The Flutter plugin stores the
 //     app key, subscriber id and device secret there.
 //   - The extension's deployment target is iOS 15 or later.
+//   - Badge increments: the app and the extension share an App Group (App
+//     Groups capability on both targets), and both Info.plists contain
+//     `PusheeAppGroup` = that group, e.g. `group.com.acme.app`. Without it the
+//     extension counts on its own and `Pushee.setBadgeCount` cannot reset it.
 
 import Foundation
 import Security
@@ -40,6 +47,11 @@ class NotificationService: UNNotificationServiceExtension {
         self.content = content
         let pushee = content.userInfo["pushee"] as? [String: Any] ?? [:]
         let group = DispatchGroup()
+
+        // Badge option `increment`: only the extension knows the running count.
+        if let badge = PusheeExtension.applyBadge(userInfo: content.userInfo) {
+            content.badge = NSNumber(value: badge)
+        }
 
         if let actions = pushee["actions"] as? [[String: Any]], !actions.isEmpty {
             group.enter()
@@ -85,6 +97,47 @@ enum PusheeExtension {
     static let keychainService = "dev.pushee.sdk"
     static let categoryPrefix = "pushee:"
     static let maxCategories = 32
+    /// Same key and JSON encoding as the plugin (and the Swift SDK).
+    static let badgeKey = "pushee.badgeCount"
+
+    /// Applies the push's badge to the count shared with the app (App Group
+    /// `PusheeAppGroup`) and returns the badge to show; nil when the push
+    /// says nothing about the badge.
+    static func applyBadge(userInfo: [AnyHashable: Any]) -> Int? {
+        var defaults = UserDefaults.standard
+        if let group = Bundle.main.object(forInfoDictionaryKey: "PusheeAppGroup") as? String,
+           !group.isEmpty, let suite = UserDefaults(suiteName: group) {
+            defaults = suite
+        }
+        var current = defaults.integer(forKey: badgeKey)
+        if let data = defaults.data(forKey: badgeKey),
+           let value = try? JSONDecoder().decode(Int.self, from: data) {
+            current = value
+        }
+        guard let badge = badgeCount(current: current, userInfo: userInfo) else { return nil }
+        defaults.set(try? JSONEncoder().encode(badge), forKey: badgeKey)
+        return badge
+    }
+
+    /// `pushee.badge_increment` added to [current] (never below 0), else
+    /// `aps.badge` (never below 0), else nil.
+    static func badgeCount(current: Int, userInfo: [AnyHashable: Any]) -> Int? {
+        let pushee = userInfo["pushee"] as? [String: Any]
+        if let increment = integer(pushee?["badge_increment"]) {
+            let (sum, overflow) = current.addingReportingOverflow(increment)
+            return overflow ? (increment > 0 ? Int.max : 0) : max(0, sum)
+        }
+        let aps = userInfo["aps"] as? [String: Any]
+        if let badge = integer(aps?["badge"]) { return max(0, badge) }
+        return nil
+    }
+
+    private static func integer(_ value: Any?) -> Int? {
+        if let int = value as? Int { return int }
+        if let number = value as? NSNumber { return number.intValue }
+        if let string = value as? String { return Int(string) }
+        return nil
+    }
 
     /// One category per distinct set of action ids, e.g. `pushee:track|dismiss`.
     /// Actions open the app (`.foreground`) so the tap reaches the Dart layer.

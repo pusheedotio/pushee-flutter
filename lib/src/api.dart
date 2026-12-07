@@ -37,8 +37,13 @@ enum ApiOutcome {
 }
 
 class ApiResponse {
-  const ApiResponse(this.outcome,
-      {this.status, this.json, this.retryAfter, this.etag});
+  const ApiResponse(
+    this.outcome, {
+    this.status,
+    this.json,
+    this.retryAfter,
+    this.etag,
+  });
 
   final ApiOutcome outcome;
   final int? status;
@@ -92,11 +97,11 @@ class PusheeApi {
   Uri url(String path) => _base.replace(path: '/api/v1/sdk/$path');
 
   Map<String, String> _headers({String? deviceSecret}) => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        appKeyHeader: appKey,
-        deviceSecretHeader: ?deviceSecret,
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    appKeyHeader: appKey,
+    deviceSecretHeader: ?deviceSecret,
+  };
 
   /// `POST /api/v1/sdk/devices`. The secret travels in the body.
   Future<ApiResponse> register(Map<String, Object?> body) =>
@@ -108,30 +113,28 @@ class PusheeApi {
     required String deviceSecret,
     required String? externalId,
     String? identityHash,
-  }) =>
-      _send(
-        'PUT',
-        url('devices/${Uri.encodeComponent(subscriberId)}/identity'),
-        _headers(deviceSecret: deviceSecret),
-        {
-          'external_id': externalId,
-          if (externalId != null && identityHash != null)
-            'identity_hash': identityHash,
-        },
-      );
+  }) => _send(
+    'PUT',
+    url('devices/${Uri.encodeComponent(subscriberId)}/identity'),
+    _headers(deviceSecret: deviceSecret),
+    {
+      'external_id': externalId,
+      if (externalId != null && identityHash != null)
+        'identity_hash': identityHash,
+    },
+  );
 
   /// `PUT /api/v1/sdk/devices/{id}/tags` (merges; null removes).
   Future<ApiResponse> tags({
     required String subscriberId,
     required String deviceSecret,
     required Map<String, Object?> tags,
-  }) =>
-      _send(
-        'PUT',
-        url('devices/${Uri.encodeComponent(subscriberId)}/tags'),
-        _headers(deviceSecret: deviceSecret),
-        {'tags': tags},
-      );
+  }) => _send(
+    'PUT',
+    url('devices/${Uri.encodeComponent(subscriberId)}/tags'),
+    _headers(deviceSecret: deviceSecret),
+    {'tags': tags},
+  );
 
   /// `PUT /api/v1/sdk/devices/{id}/live-activities/{activity_id}`: registers
   /// or replaces the update token of a running Live Activity.
@@ -141,13 +144,12 @@ class PusheeApi {
     required String activityId,
     required String activityType,
     required String token,
-  }) =>
-      _send(
-        'PUT',
-        _liveActivityUrl(subscriberId, activityId),
-        _headers(deviceSecret: deviceSecret),
-        {'activity_type': activityType, 'token': token},
-      );
+  }) => _send(
+    'PUT',
+    _liveActivityUrl(subscriberId, activityId),
+    _headers(deviceSecret: deviceSecret),
+    {'activity_type': activityType, 'token': token},
+  );
 
   /// `DELETE /api/v1/sdk/devices/{id}/live-activities/{activity_id}`. 204,
   /// also for an unknown activity.
@@ -155,13 +157,12 @@ class PusheeApi {
     required String subscriberId,
     required String deviceSecret,
     required String activityId,
-  }) =>
-      _send(
-        'DELETE',
-        _liveActivityUrl(subscriberId, activityId),
-        _headers(deviceSecret: deviceSecret),
-        null,
-      );
+  }) => _send(
+    'DELETE',
+    _liveActivityUrl(subscriberId, activityId),
+    _headers(deviceSecret: deviceSecret),
+    null,
+  );
 
   /// `PUT /api/v1/sdk/devices/{id}/live-activity-types/{type}/push-to-start`
   /// (iOS 17.2+).
@@ -170,34 +171,34 @@ class PusheeApi {
     required String deviceSecret,
     required String activityType,
     required String token,
-  }) =>
-      _send(
-        'PUT',
-        _pushToStartUrl(subscriberId, activityType),
-        _headers(deviceSecret: deviceSecret),
-        {'token': token},
-      );
+  }) => _send(
+    'PUT',
+    _pushToStartUrl(subscriberId, activityType),
+    _headers(deviceSecret: deviceSecret),
+    {'token': token},
+  );
 
   /// `DELETE /api/v1/sdk/devices/{id}/live-activity-types/{type}/push-to-start`.
   Future<ApiResponse> removePushToStartToken({
     required String subscriberId,
     required String deviceSecret,
     required String activityType,
-  }) =>
-      _send(
-        'DELETE',
-        _pushToStartUrl(subscriberId, activityType),
-        _headers(deviceSecret: deviceSecret),
-        null,
-      );
+  }) => _send(
+    'DELETE',
+    _pushToStartUrl(subscriberId, activityType),
+    _headers(deviceSecret: deviceSecret),
+    null,
+  );
 
-  Uri _liveActivityUrl(String subscriberId, String activityId) =>
-      url('devices/${Uri.encodeComponent(subscriberId)}/live-activities/'
-          '${Uri.encodeComponent(activityId)}');
+  Uri _liveActivityUrl(String subscriberId, String activityId) => url(
+    'devices/${Uri.encodeComponent(subscriberId)}/live-activities/'
+    '${Uri.encodeComponent(activityId)}',
+  );
 
-  Uri _pushToStartUrl(String subscriberId, String activityType) =>
-      url('devices/${Uri.encodeComponent(subscriberId)}/live-activity-types/'
-          '${Uri.encodeComponent(activityType)}/push-to-start');
+  Uri _pushToStartUrl(String subscriberId, String activityType) => url(
+    'devices/${Uri.encodeComponent(subscriberId)}/live-activity-types/'
+    '${Uri.encodeComponent(activityType)}/push-to-start',
+  );
 
   /// `POST /api/v1/sdk/events`. The subscriber id is in the body.
   Future<ApiResponse> event({
@@ -206,31 +207,24 @@ class PusheeApi {
     required String notificationId,
     required String type,
     String? action,
-  }) =>
-      _send(
-        'POST',
-        url('events'),
-        _headers(deviceSecret: deviceSecret),
-        {
-          'subscriber': subscriberId,
-          'notification': notificationId,
-          'type': type,
-          'action': ?action,
-        },
-      );
+  }) => _send('POST', url('events'), _headers(deviceSecret: deviceSecret), {
+    'subscriber': subscriberId,
+    'notification': notificationId,
+    'type': type,
+    'action': ?action,
+  });
 
   /// `POST /api/v1/sdk/devices/{id}/events`: 1 to 50 custom events.
   Future<ApiResponse> customEvents({
     required String subscriberId,
     required String deviceSecret,
     required List<Map<String, Object?>> events,
-  }) =>
-      _send(
-        'POST',
-        url('devices/${Uri.encodeComponent(subscriberId)}/events'),
-        _headers(deviceSecret: deviceSecret),
-        {'events': events},
-      );
+  }) => _send(
+    'POST',
+    url('devices/${Uri.encodeComponent(subscriberId)}/events'),
+    _headers(deviceSecret: deviceSecret),
+    {'events': events},
+  );
 
   /// `GET /api/v1/sdk/devices/{id}/in-app-messages`, conditional on [etag]
   /// (`If-None-Match`): a 304 means the cached list is still current.
@@ -240,8 +234,9 @@ class PusheeApi {
     String? language,
     String? etag,
   }) {
-    final base =
-        url('devices/${Uri.encodeComponent(subscriberId)}/in-app-messages');
+    final base = url(
+      'devices/${Uri.encodeComponent(subscriberId)}/in-app-messages',
+    );
     final uri = language == null || language.isEmpty
         ? base
         : base.replace(queryParameters: {'language': language});
@@ -258,14 +253,15 @@ class PusheeApi {
     required String messageId,
     required String type,
     String? buttonId,
-  }) =>
-      _send(
-        'POST',
-        url('devices/${Uri.encodeComponent(subscriberId)}/in-app-messages/'
-            '${Uri.encodeComponent(messageId)}/events'),
-        _headers(deviceSecret: deviceSecret),
-        {'type': type, 'button_id': ?buttonId},
-      );
+  }) => _send(
+    'POST',
+    url(
+      'devices/${Uri.encodeComponent(subscriberId)}/in-app-messages/'
+      '${Uri.encodeComponent(messageId)}/events',
+    ),
+    _headers(deviceSecret: deviceSecret),
+    {'type': type, 'button_id': ?buttonId},
+  );
 
   Uri _inbox(String subscriberId, [String suffix = '']) =>
       url('devices/${Uri.encodeComponent(subscriberId)}/inbox$suffix');
@@ -284,17 +280,24 @@ class PusheeApi {
       if (unreadOnly) 'unread': '1',
     };
     final uri = _inbox(subscriberId);
-    return _send('GET', query.isEmpty ? uri : uri.replace(queryParameters: query),
-        _headers(deviceSecret: deviceSecret), null);
+    return _send(
+      'GET',
+      query.isEmpty ? uri : uri.replace(queryParameters: query),
+      _headers(deviceSecret: deviceSecret),
+      null,
+    );
   }
 
   /// `GET /api/v1/sdk/devices/{id}/inbox/unread-count`.
   Future<ApiResponse> inboxUnreadCount({
     required String subscriberId,
     required String deviceSecret,
-  }) =>
-      _send('GET', _inbox(subscriberId, '/unread-count'),
-          _headers(deviceSecret: deviceSecret), null);
+  }) => _send(
+    'GET',
+    _inbox(subscriberId, '/unread-count'),
+    _headers(deviceSecret: deviceSecret),
+    null,
+  );
 
   /// `POST /api/v1/sdk/devices/{id}/inbox/{message}/read` (or `/unread`).
   Future<ApiResponse> inboxSetRead({
@@ -302,30 +305,38 @@ class PusheeApi {
     required String deviceSecret,
     required String messageId,
     required bool read,
-  }) =>
-      _send(
-          'POST',
-          _inbox(subscriberId,
-              '/${Uri.encodeComponent(messageId)}/${read ? 'read' : 'unread'}'),
-          _headers(deviceSecret: deviceSecret),
-          null);
+  }) => _send(
+    'POST',
+    _inbox(
+      subscriberId,
+      '/${Uri.encodeComponent(messageId)}/${read ? 'read' : 'unread'}',
+    ),
+    _headers(deviceSecret: deviceSecret),
+    null,
+  );
 
   /// `POST /api/v1/sdk/devices/{id}/inbox/read-all`.
   Future<ApiResponse> inboxMarkAllRead({
     required String subscriberId,
     required String deviceSecret,
-  }) =>
-      _send('POST', _inbox(subscriberId, '/read-all'),
-          _headers(deviceSecret: deviceSecret), null);
+  }) => _send(
+    'POST',
+    _inbox(subscriberId, '/read-all'),
+    _headers(deviceSecret: deviceSecret),
+    null,
+  );
 
   /// `DELETE /api/v1/sdk/devices/{id}/inbox/{message}`.
   Future<ApiResponse> inboxDelete({
     required String subscriberId,
     required String deviceSecret,
     required String messageId,
-  }) =>
-      _send('DELETE', _inbox(subscriberId, '/${Uri.encodeComponent(messageId)}'),
-          _headers(deviceSecret: deviceSecret), null);
+  }) => _send(
+    'DELETE',
+    _inbox(subscriberId, '/${Uri.encodeComponent(messageId)}'),
+    _headers(deviceSecret: deviceSecret),
+    null,
+  );
 
   /// `POST /api/v1/sdk/ping`. No body.
   Future<ApiResponse> ping() => _send('POST', url('ping'), _headers(), null);
@@ -365,10 +376,12 @@ class PusheeApi {
       }
     }
     final retryAfterHeader = response.headers['retry-after'];
-    final retryAfterSeconds =
-        retryAfterHeader == null ? null : int.tryParse(retryAfterHeader.trim());
-    final retryAfter =
-        retryAfterSeconds == null ? null : Duration(seconds: retryAfterSeconds);
+    final retryAfterSeconds = retryAfterHeader == null
+        ? null
+        : int.tryParse(retryAfterHeader.trim());
+    final retryAfter = retryAfterSeconds == null
+        ? null
+        : Duration(seconds: retryAfterSeconds);
 
     final ApiOutcome outcome;
     if (status >= 200 && status < 300) {
@@ -392,10 +405,12 @@ class PusheeApi {
       outcome = ApiOutcome.clientError;
     }
     final etag = response.headers['etag'];
-    return ApiResponse(outcome,
-        status: status,
-        json: json,
-        retryAfter: retryAfter,
-        etag: etag == null || etag.isEmpty ? null : etag);
+    return ApiResponse(
+      outcome,
+      status: status,
+      json: json,
+      retryAfter: retryAfter,
+      etag: etag == null || etag.isEmpty ? null : etag,
+    );
   }
 }

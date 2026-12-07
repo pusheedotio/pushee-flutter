@@ -43,7 +43,11 @@ class PusheeInAppMessages {
         throw ArgumentError.value(value, 'value', 'must be finite');
       }
     } else if (value is! bool) {
-      throw ArgumentError.value(value, 'value', 'must be a String, num or bool');
+      throw ArgumentError.value(
+        value,
+        'value',
+        'must be a String, num or bool',
+      );
     }
     _controller.addTrigger(key, value);
   }
@@ -89,7 +93,10 @@ class PusheeInAppMessages {
   static void _checkName(String value, String name) {
     if (!_namePattern.hasMatch(value)) {
       throw ArgumentError.value(
-          value, name, 'must be 1 to 64 characters from [A-Za-z0-9_.:-]');
+        value,
+        name,
+        'must be 1 to 64 characters from [A-Za-z0-9_.:-]',
+      );
     }
   }
 }
@@ -149,7 +156,7 @@ class _PusheeInAppMessageHostState extends State<PusheeInAppMessageHost> {
 /// [InAppBackend] over the SDK core.
 class ClientInAppBackend implements InAppBackend {
   ClientInAppBackend(this.client, {String? Function()? language})
-      : _language = language ?? _deviceLanguage;
+    : _language = language ?? _deviceLanguage;
 
   final PusheeClient client;
   final String? Function() _language;

@@ -44,7 +44,9 @@ class InAppContext {
 abstract final class InAppEvaluator {
   /// The message to show now, or null.
   static PusheeInAppMessage? select(
-      Iterable<PusheeInAppMessage> messages, InAppContext context) {
+    Iterable<PusheeInAppMessage> messages,
+    InAppContext context,
+  ) {
     PusheeInAppMessage? best;
     for (final message in messages) {
       if (!isEligible(message, context)) continue;
@@ -63,8 +65,9 @@ abstract final class InAppEvaluator {
       message.conditions.every((c) => holds(c, context)) &&
       frequencyAllows(
         message,
-        shown: (context.localState[message.id] ?? InAppShownState.none)
-            .merge(message.serverState),
+        shown: (context.localState[message.id] ?? InAppShownState.none).merge(
+          message.serverState,
+        ),
         shownThisSession: context.shownThisSession.contains(message.id),
         now: context.now,
       );
@@ -89,7 +92,9 @@ abstract final class InAppEvaluator {
       };
 
   static bool triggerHolds(
-      TriggerCondition condition, Map<String, Object> triggers) {
+    TriggerCondition condition,
+    Map<String, Object> triggers,
+  ) {
     final local = triggers[condition.key];
     switch (condition.op) {
       case InAppTriggerOp.exists:
@@ -138,7 +143,9 @@ abstract final class InAppEvaluator {
     if (value == null) return null;
     if (value is num) {
       if (value is int) return '$value';
-      if (value.isFinite && value == value.truncateToDouble() && value.abs() < 1e15) {
+      if (value.isFinite &&
+          value == value.truncateToDouble() &&
+          value.abs() < 1e15) {
         return '${value.toInt()}';
       }
       return '$value';

@@ -38,40 +38,53 @@ void main() {
   tearDown(() async => h.dispose());
 
   group('consent', () {
-    test('nothing is sent or stored before consent; calls are replayed after',
-        () async {
-      h = Harness(consentRequired: true);
-      final client = await h.start();
-      await client.login('user-1', identityHash: testVectorHash);
-      await client.setTags({'plan': 'pro'});
-      await client.setTags({'old': null});
-      await client.trackNotificationEvent(notificationId, PusheeEventType.opened);
-      h.native.emit({'type': 'received', 'payload': _iosPayload});
-      await client.onForeground();
-      await client.idle();
+    test(
+      'nothing is sent or stored before consent; calls are replayed after',
+      () async {
+        h = Harness(consentRequired: true);
+        final client = await h.start();
+        await client.login('user-1', identityHash: testVectorHash);
+        await client.setTags({'plan': 'pro'});
+        await client.setTags({'old': null});
+        await client.trackNotificationEvent(
+          notificationId,
+          PusheeEventType.opened,
+        );
+        h.native.emit({'type': 'received', 'payload': _iosPayload});
+        await client.onForeground();
+        await client.idle();
 
-      expect(h.server.sent, isEmpty);
-      expect(h.native.methodNames,
-          isNot(anyOf(contains('initialize'), contains('getToken'))));
-      for (final key in _sendableKeys) {
-        expect(h.native.store.containsKey(key), isFalse, reason: key);
-      }
-      expect(client.subscriberId, isNull);
+        expect(h.server.sent, isEmpty);
+        expect(
+          h.native.methodNames,
+          isNot(anyOf(contains('initialize'), contains('getToken'))),
+        );
+        for (final key in _sendableKeys) {
+          expect(h.native.store.containsKey(key), isFalse, reason: key);
+        }
+        expect(client.subscriberId, isNull);
 
-      await client.setConsentGiven(true);
-      await client.idle();
+        await client.setConsentGiven(true);
+        await client.idle();
 
-      expect(h.native.store[StorageKeys.consentGiven], 'true');
-      expect(h.server.sent.map((s) => '${s.method} ${s.path.split('/').last}'),
-          ['POST devices', 'PUT identity', 'PUT tags']);
-      expect(h.server.to('identity').single.json,
-          {'external_id': 'user-1', 'identity_hash': testVectorHash});
-      expect(h.server.to('tags').single.json['tags'],
-          {'plan': 'pro', 'old': null});
-      // Events from before consent are dropped, not replayed.
-      expect(h.server.to('events'), isEmpty);
-      expect(h.native.store[StorageKeys.externalId], 'user-1');
-    });
+        expect(h.native.store[StorageKeys.consentGiven], 'true');
+        expect(
+          h.server.sent.map((s) => '${s.method} ${s.path.split('/').last}'),
+          ['POST devices', 'PUT identity', 'PUT tags'],
+        );
+        expect(h.server.to('identity').single.json, {
+          'external_id': 'user-1',
+          'identity_hash': testVectorHash,
+        });
+        expect(h.server.to('tags').single.json['tags'], {
+          'plan': 'pro',
+          'old': null,
+        });
+        // Events from before consent are dropped, not replayed.
+        expect(h.server.to('events'), isEmpty);
+        expect(h.native.store[StorageKeys.externalId], 'user-1');
+      },
+    );
 
     test('the next launch remembers the consent', () async {
       h = Harness(consentRequired: true);
@@ -100,7 +113,10 @@ void main() {
 
       await client.setConsentGiven(false);
       await client.setTags({'plan': 'free'});
-      await client.trackNotificationEvent(notificationId, PusheeEventType.opened);
+      await client.trackNotificationEvent(
+        notificationId,
+        PusheeEventType.opened,
+      );
       h.native.notificationsEnabled = false;
       await client.onForeground();
       h.native.emit({'type': 'token', 'token': rotatedIosToken});
@@ -145,32 +161,40 @@ void main() {
   });
 
   group('push opt-out', () {
-    test('pushEnabled false sends notifications_enabled false, persisted',
-        () async {
-      h = Harness();
-      final client = await h.start();
-      expect(client.pushEnabled, isTrue);
-      expect(h.server.to('devices').last.json['notifications_enabled'], true);
+    test(
+      'pushEnabled false sends notifications_enabled false, persisted',
+      () async {
+        h = Harness();
+        final client = await h.start();
+        expect(client.pushEnabled, isTrue);
+        expect(h.server.to('devices').last.json['notifications_enabled'], true);
 
-      await client.setPushEnabled(false);
-      await client.idle();
-      expect(client.pushEnabled, isFalse);
-      expect(h.server.to('devices'), hasLength(2));
-      expect(h.server.to('devices').last.json['notifications_enabled'], false);
+        await client.setPushEnabled(false);
+        await client.idle();
+        expect(client.pushEnabled, isFalse);
+        expect(h.server.to('devices'), hasLength(2));
+        expect(
+          h.server.to('devices').last.json['notifications_enabled'],
+          false,
+        );
 
-      // Same value again: no extra registration.
-      await client.setPushEnabled(false);
-      await client.idle();
-      expect(h.server.to('devices'), hasLength(2));
+        // Same value again: no extra registration.
+        await client.setPushEnabled(false);
+        await client.idle();
+        expect(h.server.to('devices'), hasLength(2));
 
-      final relaunched = await h.relaunch();
-      expect(relaunched.pushEnabled, isFalse);
-      expect(h.server.to('devices').last.json['notifications_enabled'], false);
+        final relaunched = await h.relaunch();
+        expect(relaunched.pushEnabled, isFalse);
+        expect(
+          h.server.to('devices').last.json['notifications_enabled'],
+          false,
+        );
 
-      await relaunched.setPushEnabled(true);
-      await relaunched.idle();
-      expect(h.server.to('devices').last.json['notifications_enabled'], true);
-    });
+        await relaunched.setPushEnabled(true);
+        await relaunched.idle();
+        expect(h.server.to('devices').last.json['notifications_enabled'], true);
+      },
+    );
 
     test('opted in but no OS permission is still false', () async {
       h = Harness();
@@ -180,18 +204,20 @@ void main() {
       expect(h.server.to('devices').last.json['notifications_enabled'], false);
     });
 
-    test('granting permission while opted out does not register again',
-        () async {
-      h = Harness();
-      h.native.notificationsEnabled = false;
-      final client = await h.start();
-      await client.setPushEnabled(false);
-      await client.idle();
-      final count = h.server.to('devices').length;
-      expect(await client.requestPermission(), isTrue);
-      await client.idle();
-      expect(h.server.to('devices'), hasLength(count));
-    });
+    test(
+      'granting permission while opted out does not register again',
+      () async {
+        h = Harness();
+        h.native.notificationsEnabled = false;
+        final client = await h.start();
+        await client.setPushEnabled(false);
+        await client.idle();
+        final count = h.server.to('devices').length;
+        expect(await client.requestPermission(), isTrue);
+        await client.idle();
+        expect(h.server.to('devices'), hasLength(count));
+      },
+    );
   });
 
   group('permission status', () {
@@ -256,13 +282,14 @@ void main() {
         return false;
       };
       expect(
-          await h.native.callDart('shouldPresent', {
-            'payload': {
-              'title': 'Live',
-              'data': {'pushee_id': notificationId, 'flight_id': '42'},
-            },
-          }),
-          isFalse);
+        await h.native.callDart('shouldPresent', {
+          'payload': {
+            'title': 'Live',
+            'data': {'pushee_id': notificationId, 'flight_id': '42'},
+          },
+        }),
+        isFalse,
+      );
       expect(seen?.id, notificationId);
       expect(seen?.data, {'flight_id': '42'});
     });
@@ -309,8 +336,10 @@ void main() {
       expect(Pushee.pushEnabled, isFalse);
       expect(await Pushee.hasPermission(), isTrue);
       Pushee.setForegroundPresentationHandler((_) => false);
-      expect(await native.callDart('shouldPresent', {'payload': _iosPayload}),
-          isFalse);
+      expect(
+        await native.callDart('shouldPresent', {'payload': _iosPayload}),
+        isFalse,
+      );
       await Pushee.debugClient!.idle();
       expect(requests, isEmpty);
 

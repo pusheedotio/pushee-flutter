@@ -1,6 +1,6 @@
 name: pushee
 description: "Pushee push notifications for Flutter: device registration, identity, tags, events and rich push on iOS (APNs) and Android (FCM)."
-version: 1.0.0
+version: 1.1.0
 homepage: https://pushee.io/docs/quickstart-flutter
 repository: https://github.com/pusheedotio/pushee-flutter
 issue_tracker: https://github.com/pusheedotio/pushee-flutter/issues

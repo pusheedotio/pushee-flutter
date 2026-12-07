@@ -16,7 +16,7 @@ import 'support/fakes.dart';
 
 const _iosPayload = {
   'aps': {
-    'alert': {'title': 'Sale'}
+    'alert': {'title': 'Sale'},
   },
   'pushee': {'id': notificationId},
 };
@@ -29,8 +29,9 @@ void main() {
 
     test('name: 1 to 64 characters from [A-Za-z0-9_.:-], case sensitive', () {
       expect(validateCustomEvent('purchase'), {'name': 'purchase'});
-      expect(validateCustomEvent('Level_Up.v2:done-1'),
-          {'name': 'Level_Up.v2:done-1'});
+      expect(validateCustomEvent('Level_Up.v2:done-1'), {
+        'name': 'Level_Up.v2:done-1',
+      });
       expect(validateCustomEvent('a' * 64)['name'], 'a' * 64);
       expect(() => validateCustomEvent(''), throwsArg);
       expect(() => validateCustomEvent('a' * 65), throwsArg);
@@ -48,21 +49,26 @@ void main() {
 
     test('properties: at most 20 flat keys with scalar values', () {
       final twenty = {for (var i = 0; i < 20; i++) 'k$i': i};
-      expect(validateCustomEvent('e', properties: twenty)['properties'],
-          twenty);
       expect(
-          () => validateCustomEvent('e',
-              properties: {...twenty, 'k20': 1}),
-          throwsArg);
+        validateCustomEvent('e', properties: twenty)['properties'],
+        twenty,
+      );
+      expect(
+        () => validateCustomEvent('e', properties: {...twenty, 'k20': 1}),
+        throwsArg,
+      );
 
-      final ok = validateCustomEvent('purchase', properties: {
-        'sku': 'A-1',
-        'price': 9.99,
-        'qty': 2,
-        'gift': false,
-        'coupon': null,
-        'note': 'x' * 256,
-      });
+      final ok = validateCustomEvent(
+        'purchase',
+        properties: {
+          'sku': 'A-1',
+          'price': 9.99,
+          'qty': 2,
+          'gift': false,
+          'coupon': null,
+          'note': 'x' * 256,
+        },
+      );
       expect(ok['properties'], {
         'sku': 'A-1',
         'price': 9.99,
@@ -72,25 +78,41 @@ void main() {
         'note': 'x' * 256,
       });
 
-      expect(() => validateCustomEvent('e', properties: {'note': 'x' * 257}),
-          throwsArg);
       expect(
-          () => validateCustomEvent('e', properties: {
-                'nested': {'a': 1}
-              }),
-          throwsArg);
+        () => validateCustomEvent('e', properties: {'note': 'x' * 257}),
+        throwsArg,
+      );
       expect(
-          () => validateCustomEvent('e', properties: {
-                'list': [1, 2]
-              }),
-          throwsArg);
-      expect(() => validateCustomEvent('e', properties: {'bad key': 1}),
-          throwsArg);
+        () => validateCustomEvent(
+          'e',
+          properties: {
+            'nested': {'a': 1},
+          },
+        ),
+        throwsArg,
+      );
+      expect(
+        () => validateCustomEvent(
+          'e',
+          properties: {
+            'list': [1, 2],
+          },
+        ),
+        throwsArg,
+      );
+      expect(
+        () => validateCustomEvent('e', properties: {'bad key': 1}),
+        throwsArg,
+      );
       expect(() => validateCustomEvent('e', properties: {'': 1}), throwsArg);
-      expect(() => validateCustomEvent('e', properties: {'k' * 65: 1}),
-          throwsArg);
-      expect(() => validateCustomEvent('e', properties: {'n': double.nan}),
-          throwsArg);
+      expect(
+        () => validateCustomEvent('e', properties: {'k' * 65: 1}),
+        throwsArg,
+      );
+      expect(
+        () => validateCustomEvent('e', properties: {'n': double.nan}),
+        throwsArg,
+      );
     });
 
     test('an empty properties map is left out', () {
@@ -119,16 +141,25 @@ void main() {
       await h.start();
       await expectLater(h.client.trackEvent('pushee_x'), throwsArgumentError);
       await expectLater(
-          h.client.trackEvent('ok', properties: {
-            for (var i = 0; i < 21; i++) 'k$i': i,
-          }),
-          throwsArgumentError);
+        h.client.trackEvent(
+          'ok',
+          properties: {for (var i = 0; i < 21; i++) 'k$i': i},
+        ),
+        throwsArgumentError,
+      );
       await expectLater(
-          h.client.trackEvent('ok', properties: {
-            'a': {'b': 1}
-          }),
-          throwsArgumentError);
-      await expectLater(h.client.trackEvent('ok', value: 2e9), throwsArgumentError);
+        h.client.trackEvent(
+          'ok',
+          properties: {
+            'a': {'b': 1},
+          },
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        h.client.trackEvent('ok', value: 2e9),
+        throwsArgumentError,
+      );
       await h.client.idle();
       expect(h.client.outbox, isEmpty);
       expect(h.server.to('customEvents'), isEmpty);
@@ -137,16 +168,20 @@ void main() {
     test('request: path, headers and body', () async {
       h = Harness();
       await h.start();
-      await h.client.trackEvent('purchase',
-          properties: {'sku': 'A-1', 'price': 9.99, 'gift': false},
-          value: 9.99);
+      await h.client.trackEvent(
+        'purchase',
+        properties: {'sku': 'A-1', 'price': 9.99, 'gift': false},
+        value: 9.99,
+      );
       await h.client.idle();
       final sent = h.server.to('customEvents').single;
       expect(sent.method, 'POST');
       expect(sent.path, '/api/v1/sdk/devices/$subscriberId/events');
       expect(sent.headers['X-Pushee-App-Key'], appKey);
-      expect(sent.headers['X-Pushee-Device-Secret'],
-          h.native.store[StorageKeys.deviceSecret]);
+      expect(
+        sent.headers['X-Pushee-Device-Secret'],
+        h.native.store[StorageKeys.deviceSecret],
+      );
       expect(sent.headers['Content-Type'], startsWith('application/json'));
       expect(sent.json, {
         'events': [
@@ -154,39 +189,46 @@ void main() {
             'name': 'purchase',
             'properties': {'sku': 'A-1', 'price': 9.99, 'gift': false},
             'value': 9.99,
-          }
-        ]
+          },
+        ],
       });
       expect(h.client.outbox, isEmpty);
       expect(h.native.store.containsKey(StorageKeys.outbox), isFalse);
     });
 
-    test('events tracked before registration wait, then go in batches of 50',
-        () async {
-      h = Harness();
-      h.native.token = null;
-      await h.start();
-      for (var i = 0; i < 120; i++) {
-        await h.client.trackEvent('e$i');
-      }
-      await h.client.idle();
-      expect(h.server.to('customEvents'), isEmpty);
-      expect(
+    test(
+      'events tracked before registration wait, then go in batches of 50',
+      () async {
+        h = Harness();
+        h.native.token = null;
+        await h.start();
+        for (var i = 0; i < 120; i++) {
+          await h.client.trackEvent('e$i');
+        }
+        await h.client.idle();
+        expect(h.server.to('customEvents'), isEmpty);
+        expect(
           h.client.outbox.map((op) => (op.payload['events'] as List).length),
-          [50, 50, 20]);
+          [50, 50, 20],
+        );
 
-      h.native.emit({'type': 'token', 'token': iosToken});
-      await h.client.idle();
-      final batches = h.server.to('customEvents');
-      expect(batches.map((s) => (s.json['events'] as List).length),
-          [50, 50, 20]);
-      expect(
+        h.native.emit({'type': 'token', 'token': iosToken});
+        await h.client.idle();
+        final batches = h.server.to('customEvents');
+        expect(batches.map((s) => (s.json['events'] as List).length), [
+          50,
+          50,
+          20,
+        ]);
+        expect(
           batches
               .expand((s) => s.json['events'] as List)
               .map((e) => (e as Map)['name']),
-          [for (var i = 0; i < 120; i++) 'e$i']);
-      expect(h.client.outbox, isEmpty);
-    });
+          [for (var i = 0; i < 120; i++) 'e$i'],
+        );
+        expect(h.client.outbox, isEmpty);
+      },
+    );
 
     test('events tracked before start are kept and sent', () async {
       h = Harness();
@@ -195,7 +237,7 @@ void main() {
       await client.start();
       await client.idle();
       expect(h.server.to('customEvents').single.json['events'], [
-        {'name': 'app_open'}
+        {'name': 'app_open'},
       ]);
     });
 
@@ -222,8 +264,8 @@ void main() {
         respond(422, {
           'message': 'The events.0.name field format is invalid.',
           'errors': {
-            'events.0.name': ['The events.0.name field format is invalid.']
-          }
+            'events.0.name': ['The events.0.name field format is invalid.'],
+          },
         }),
         respond(200, {'accepted': 1}),
       ]);
@@ -242,7 +284,7 @@ void main() {
       final sent = h.server.to('customEvents');
       expect(sent, hasLength(2));
       expect(sent[1].json['events'], [
-        {'name': 'level_up'}
+        {'name': 'level_up'},
       ]);
     });
 
@@ -267,37 +309,45 @@ void main() {
       h = Harness();
       await h.start();
       h.server.on('POST customEvents', [
-        respond(429, {'message': 'Too Many Attempts.'},
-            headers: {'retry-after': '30'}),
+        respond(
+          429,
+          {'message': 'Too Many Attempts.'},
+          headers: {'retry-after': '30'},
+        ),
         respond(200, {'accepted': 1}),
       ]);
       await h.client.trackEvent('purchase');
       await h.client.idle();
-      expect(h.sleeps.single, greaterThanOrEqualTo(const Duration(seconds: 30)));
+      expect(
+        h.sleeps.single,
+        greaterThanOrEqualTo(const Duration(seconds: 30)),
+      );
       expect(h.server.to('customEvents'), hasLength(2));
     });
 
-    test('401 registers again and retries once; a second 401 gives up',
-        () async {
-      h = Harness();
-      await h.start();
-      h.server.on('POST customEvents', [
-        respond(401, unauthenticated),
-        respond(200, {'accepted': 1}),
-      ]);
-      await h.client.trackEvent('a');
-      await h.client.idle();
-      expect(h.server.to('devices'), hasLength(2));
-      expect(h.server.to('customEvents'), hasLength(2));
-      expect(h.client.outbox, isEmpty);
+    test(
+      '401 registers again and retries once; a second 401 gives up',
+      () async {
+        h = Harness();
+        await h.start();
+        h.server.on('POST customEvents', [
+          respond(401, unauthenticated),
+          respond(200, {'accepted': 1}),
+        ]);
+        await h.client.trackEvent('a');
+        await h.client.idle();
+        expect(h.server.to('devices'), hasLength(2));
+        expect(h.server.to('customEvents'), hasLength(2));
+        expect(h.client.outbox, isEmpty);
 
-      h.server.on('POST customEvents', [respond(401, unauthenticated)]);
-      await h.client.trackEvent('b');
-      await h.client.idle();
-      expect(h.server.to('devices'), hasLength(3));
-      expect(h.server.to('customEvents'), hasLength(4));
-      expect(h.client.outbox, isEmpty);
-    });
+        h.server.on('POST customEvents', [respond(401, unauthenticated)]);
+        await h.client.trackEvent('b');
+        await h.client.idle();
+        expect(h.server.to('devices'), hasLength(3));
+        expect(h.server.to('customEvents'), hasLength(4));
+        expect(h.client.outbox, isEmpty);
+      },
+    );
 
     test('queued events survive a relaunch and are sent later', () async {
       h = Harness();
@@ -312,13 +362,16 @@ void main() {
       h.server.offline = false;
       h.now = h.now.add(const Duration(hours: 23));
       await h.relaunch();
-      final afterRelaunch =
-          h.server.to('customEvents').skip(offlineAttempts).toList();
+      final afterRelaunch = h.server
+          .to('customEvents')
+          .skip(offlineAttempts)
+          .toList();
       expect(
-          afterRelaunch
-              .expand((s) => s.json['events'] as List)
-              .map((e) => (e as Map)['name']),
-          ['a', 'b']);
+        afterRelaunch
+            .expand((s) => s.json['events'] as List)
+            .map((e) => (e as Map)['name']),
+        ['a', 'b'],
+      );
       expect(h.client.outbox, isEmpty);
       expect(h.native.store.containsKey(StorageKeys.outbox), isFalse);
     });
@@ -362,20 +415,22 @@ void main() {
         ((h.server.to('customEvents').last.json['events'] as List).last as Map)
             .cast<String, Object?>();
 
-    test('events within 24 hours of an open carry the notification id',
-        () async {
-      h = Harness();
-      await h.start();
-      await open(h);
-      h.now = h.now.add(const Duration(hours: 23, minutes: 59));
-      await h.client.trackEvent('purchase', value: 9.99);
-      await h.client.idle();
-      expect(lastEvent(h), {
-        'name': 'purchase',
-        'value': 9.99,
-        'notification': notificationId,
-      });
-    });
+    test(
+      'events within 24 hours of an open carry the notification id',
+      () async {
+        h = Harness();
+        await h.start();
+        await open(h);
+        h.now = h.now.add(const Duration(hours: 23, minutes: 59));
+        await h.client.trackEvent('purchase', value: 9.99);
+        await h.client.idle();
+        expect(lastEvent(h), {
+          'name': 'purchase',
+          'value': 9.99,
+          'notification': notificationId,
+        });
+      },
+    );
 
     test('events after 24 hours do not', () async {
       h = Harness();
@@ -397,17 +452,22 @@ void main() {
       expect(lastEvent(h).containsKey('notification'), isFalse);
     });
 
-    test('an opened event reported by the app counts; the newest open wins',
-        () async {
-      h = Harness();
-      await h.start();
-      await open(h);
-      h.now = h.now.add(const Duration(minutes: 5));
-      await h.client.trackNotificationEvent('n-second', PusheeEventType.opened);
-      await h.client.trackEvent('purchase');
-      await h.client.idle();
-      expect(lastEvent(h)['notification'], 'n-second');
-    });
+    test(
+      'an opened event reported by the app counts; the newest open wins',
+      () async {
+        h = Harness();
+        await h.start();
+        await open(h);
+        h.now = h.now.add(const Duration(minutes: 5));
+        await h.client.trackNotificationEvent(
+          'n-second',
+          PusheeEventType.opened,
+        );
+        await h.client.trackEvent('purchase');
+        await h.client.idle();
+        expect(lastEvent(h)['notification'], 'n-second');
+      },
+    );
 
     test('the last open survives a relaunch', () async {
       h = Harness();
@@ -420,15 +480,17 @@ void main() {
       expect(lastEvent(h)['notification'], notificationId);
     });
 
-    test('a tap that launched the app attributes events tracked at once',
-        () async {
-      h = Harness();
-      h.native.emit({'type': 'opened', 'payload': _iosPayload});
-      await h.start();
-      await h.client.trackEvent('purchase');
-      await h.client.idle();
-      expect(lastEvent(h)['notification'], notificationId);
-    });
+    test(
+      'a tap that launched the app attributes events tracked at once',
+      () async {
+        h = Harness();
+        h.native.emit({'type': 'opened', 'payload': _iosPayload});
+        await h.start();
+        await h.client.trackEvent('purchase');
+        await h.client.idle();
+        expect(lastEvent(h)['notification'], notificationId);
+      },
+    );
   });
 
   test('PusheeApi.customEvents builds the request', () async {
@@ -456,8 +518,10 @@ void main() {
     expect(response.outcome, ApiOutcome.success);
     final r = requests.single;
     expect(r.method, 'POST');
-    expect(r.url.toString(),
-        'https://pushee.io/api/v1/sdk/devices/$subscriberId/events');
+    expect(
+      r.url.toString(),
+      'https://pushee.io/api/v1/sdk/devices/$subscriberId/events',
+    );
     expect(r.headers['X-Pushee-App-Key'], appKey);
     expect(r.headers['X-Pushee-Device-Secret'], 's' * 43);
     expect(r.headers['Accept'], 'application/json');
@@ -470,7 +534,7 @@ void main() {
           'notification': notificationId,
         },
         {'name': 'level_up'},
-      ]
+      ],
     });
   });
 
@@ -479,8 +543,8 @@ void main() {
       kind: OutboxKind.customEvents,
       payload: {
         'events': [
-          {'name': 'a', 'value': 1}
-        ]
+          {'name': 'a', 'value': 1},
+        ],
       },
       createdAt: DateTime.utc(2026, 11, 2),
     );
@@ -517,9 +581,9 @@ void main() {
       'events': [
         {
           'name': 'level_up',
-          'properties': {'level': 3}
-        }
-      ]
+          'properties': {'level': 3},
+        },
+      ],
     });
     expect(() => Pushee.trackEvent('pushee_x'), throwsArgumentError);
   });

@@ -34,7 +34,13 @@ enum PusheeInAppActionType {
 
 /// What a button does. Every action also closes the message.
 class PusheeInAppAction {
-  const PusheeInAppAction(this.type, {this.url, this.key, this.value, this.name});
+  const PusheeInAppAction(
+    this.type, {
+    this.url,
+    this.key,
+    this.value,
+    this.name,
+  });
 
   final PusheeInAppActionType type;
 
@@ -74,7 +80,8 @@ class PusheeInAppAction {
       case PusheeInAppActionType.setTag:
         final key = json['key'];
         final value = json['value'];
-        if (key is! String || !(value is String || value is num || value is bool)) {
+        if (key is! String ||
+            !(value is String || value is num || value is bool)) {
           return null;
         }
         return PusheeInAppAction(type, key: key, value: value);
@@ -152,7 +159,9 @@ class PusheeInAppColors {
   /// `#RRGGBB` or `#RRGGBBAA`.
   static Color? parseHex(Object? value) {
     if (value is! String) return null;
-    final match = RegExp(r'^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$').firstMatch(value);
+    final match = RegExp(
+      r'^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$',
+    ).firstMatch(value);
     if (match == null) return null;
     final rgb = int.parse(match.group(1)!, radix: 16);
     final alpha = int.parse(match.group(2) ?? 'FF', radix: 16);
@@ -213,10 +222,12 @@ class PusheeInAppContent {
       layout: layout,
       title: text(json['title']),
       body: text(json['body']),
-      imageUrl: image != null && image.scheme == 'https' && image.host.isNotEmpty
+      imageUrl:
+          image != null && image.scheme == 'https' && image.host.isNotEmpty
           ? image
           : null,
-      colors: PusheeInAppColors.fromJson(json['colors']) ??
+      colors:
+          PusheeInAppColors.fromJson(json['colors']) ??
           PusheeInAppColors.defaults,
       darkColors: PusheeInAppColors.fromJson(json['dark_colors']),
       buttons: buttons.take(3).toList(),
@@ -225,7 +236,9 @@ class PusheeInAppContent {
           ? Duration(milliseconds: (dismissAfter * 1000).round())
           : null,
     );
-    if (content.title == null && content.body == null && content.imageUrl == null) {
+    if (content.title == null &&
+        content.body == null &&
+        content.imageUrl == null) {
       return null;
     }
     return content;
@@ -263,7 +276,9 @@ sealed class InAppCondition {
       case 'session_time':
         final seconds = json['seconds'];
         return seconds is num && seconds >= 0
-            ? SessionTimeCondition(Duration(milliseconds: (seconds * 1000).round()))
+            ? SessionTimeCondition(
+                Duration(milliseconds: (seconds * 1000).round()),
+              )
             : null;
     }
     return null;
@@ -318,8 +333,11 @@ class InAppFrequency {
       case 'interval':
         final hours = json['hours'];
         if (hours is! num || hours <= 0) return null;
-        return InAppFrequency(InAppFrequencyType.interval,
-            interval: Duration(minutes: (hours * 60).round()), maxTimes: max);
+        return InAppFrequency(
+          InAppFrequencyType.interval,
+          interval: Duration(minutes: (hours * 60).round()),
+          maxTimes: max,
+        );
     }
     return null;
   }
@@ -345,11 +363,15 @@ class InAppShownState {
   }
 
   Map<String, Object?> toJson() => {
-        'count': count,
-        'last': lastShownAt?.toUtc().toIso8601String(),
-      };
+    'count': count,
+    'last': lastShownAt?.toUtc().toIso8601String(),
+  };
 
-  static InAppShownState fromJson(Object? json, {String countKey = 'count', String lastKey = 'last'}) {
+  static InAppShownState fromJson(
+    Object? json, {
+    String countKey = 'count',
+    String lastKey = 'last',
+  }) {
     if (json is! Map) return none;
     final count = json[countKey];
     final last = json[lastKey];
@@ -412,8 +434,11 @@ class PusheeInAppMessage {
       startsAt: time(json['starts_at']),
       endsAt: time(json['ends_at']),
       content: content,
-      serverState: InAppShownState.fromJson(json['state'],
-          countKey: 'shown_count', lastKey: 'last_shown_at'),
+      serverState: InAppShownState.fromJson(
+        json['state'],
+        countKey: 'shown_count',
+        lastKey: 'last_shown_at',
+      ),
     );
   }
 

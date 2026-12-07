@@ -18,29 +18,34 @@ void main() {
 
     setUp(() {
       calls.clear();
-      messenger.setMockMethodCallHandler(MethodChannelPushee.methodChannel,
-          (call) async {
+      messenger.setMockMethodCallHandler(MethodChannelPushee.methodChannel, (
+        call,
+      ) async {
         calls.add(call);
         return answer(call);
       });
     });
 
-    tearDown(() => messenger.setMockMethodCallHandler(
-        MethodChannelPushee.methodChannel, null));
+    tearDown(
+      () => messenger.setMockMethodCallHandler(
+        MethodChannelPushee.methodChannel,
+        null,
+      ),
+    );
 
     test('uses the channel dev.pushee/pushee and parses initialize', () async {
       answer = (_) => {
-            'platform': 'ios',
-            'appIdentifier': 'com.acme.app',
-            'apnsEnvironment': 'production',
-            'timezone': 'Europe/Berlin',
-            'language': 'de-DE',
-            'country': 'DE',
-            'appVersion': '2.4.1',
-            'osVersion': '17.4.1',
-            'deviceModel': 'iPhone15,2',
-            'notificationsEnabled': true,
-          };
+        'platform': 'ios',
+        'appIdentifier': 'com.acme.app',
+        'apnsEnvironment': 'production',
+        'timezone': 'Europe/Berlin',
+        'language': 'de-DE',
+        'country': 'DE',
+        'appVersion': '2.4.1',
+        'osVersion': '17.4.1',
+        'deviceModel': 'iPhone15,2',
+        'notificationsEnabled': true,
+      };
       final info = await MethodChannelPushee().initialize();
       expect(MethodChannelPushee.methodChannel.name, 'dev.pushee/pushee');
       expect(MethodChannelPushee.eventChannel.name, 'dev.pushee/pushee_events');
@@ -60,8 +65,11 @@ void main() {
       expect(await p.secureWrite('k', 'v'), isTrue);
       expect(await p.secureRead('k'), 'v');
       await p.secureDelete('k');
-      expect(calls.map((c) => c.method),
-          ['secureWrite', 'secureRead', 'secureDelete']);
+      expect(calls.map((c) => c.method), [
+        'secureWrite',
+        'secureRead',
+        'secureDelete',
+      ]);
       expect(calls[0].arguments, {'key': 'k', 'value': 'v'});
       expect(calls[1].arguments, {'key': 'k'});
       expect(calls[2].arguments, {'key': 'k'});
@@ -72,21 +80,27 @@ void main() {
       expect(await MethodChannelPushee().secureWrite('k', 'v'), isFalse);
     });
 
-    test('firebase_not_configured becomes PusheeConfigurationException',
-        () async {
-      answer = (_) => throw PlatformException(
-          code: 'firebase_not_configured', message: 'no google-services.json');
-      expect(MethodChannelPushee().getToken(),
-          throwsA(isA<PusheeConfigurationException>()));
-    });
+    test(
+      'firebase_not_configured becomes PusheeConfigurationException',
+      () async {
+        answer = (_) => throw PlatformException(
+          code: 'firebase_not_configured',
+          message: 'no google-services.json',
+        );
+        expect(
+          MethodChannelPushee().getToken(),
+          throwsA(isA<PusheeConfigurationException>()),
+        );
+      },
+    );
 
     test('permission, enabled state and token rotation', () async {
       answer = (call) => switch (call.method) {
-            'requestPermission' => true,
-            'notificationsEnabled' => false,
-            'rotateToken' => 'new',
-            _ => null,
-          };
+        'requestPermission' => true,
+        'notificationsEnabled' => false,
+        'rotateToken' => 'new',
+        _ => null,
+      };
       final p = MethodChannelPushee();
       expect(await p.requestPermission(), isTrue);
       expect(await p.notificationsEnabled(), isFalse);
@@ -117,7 +131,9 @@ void main() {
       native.emit({
         'type': 'opened',
         'payload': {
-          'aps': {'alert': {'title': 'Hi'}},
+          'aps': {
+            'alert': {'title': 'Hi'},
+          },
           'pushee': {'id': notificationId},
         },
       });

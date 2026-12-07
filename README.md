@@ -23,7 +23,7 @@ Requirements: Flutter 3.32+ (Dart 3.8+), iOS 15+, Android 7.0+ (API 24), a Pushe
 
 ```yaml
 dependencies:
-  pushee: ^1.0.0
+  pushee: ^1.1.0
 ```
 
 Remove `firebase_messaging` from `pubspec.yaml` if it is there.
@@ -118,7 +118,7 @@ curl -X POST https://pushee.io/api/v1/notifications \
 
 | Call | What it does |
 | --- | --- |
-| `Pushee.init(appKey, identityHashProvider:, apnsEnvironment:, logLevel:, onLog:, consentRequired: false)` | Generates and stores the device secret on first launch, registers at every launch and every token change. Registration also sends `app_version` (iOS `CFBundleShortVersionString`, Android `versionName`), `os_version` and `device_model` (iOS machine identifier such as `iPhone15,2`, Android `Build.MODEL`); a value that is empty or outside the server's format is left out. With `consentRequired: true` it waits for `setConsentGiven(true)`; see [Privacy consent](#privacy-consent). |
+| `Pushee.init(appKey, identityHashProvider:, apnsEnvironment:, logLevel:, onLog:, consentRequired: false, openLaunchUrl: true)` | Generates and stores the device secret on first launch, registers at every launch and every token change. Registration also sends `app_version` (iOS `CFBundleShortVersionString`, Android `versionName`), `os_version` and `device_model` (iOS machine identifier such as `iPhone15,2`, Android `Build.MODEL`); a value that is empty or outside the server's format is left out. With `consentRequired: true` it waits for `setConsentGiven(true)`; see [Privacy consent](#privacy-consent). `openLaunchUrl`: see [Launch URL, silent push, badge](#launch-url-silent-push-badge). |
 | `Pushee.setConsentGiven(bool)` | Records the user's privacy consent (persisted). Only matters with `consentRequired: true`. |
 | `Pushee.requestPermission()` | System prompt (iOS; Android 13+). Returns whether notifications are enabled. The device is registered either way, with `notifications_enabled: false` until granted. |
 | `Pushee.hasPermission()` | `Future<bool>`: the same permission state, without prompting (iOS: authorized, provisional or ephemeral; Android: notifications enabled and, on 13+, `POST_NOTIFICATIONS` granted). |
@@ -131,8 +131,9 @@ curl -X POST https://pushee.io/api/v1/notifications \
 | `Pushee.trackEvent(name, properties: {...}, value: ...)` | Tracks a custom app event (a purchase, a level up). Queued and sent in batches; see [Custom events](#custom-events). Invalid input throws `ArgumentError`. |
 | `Pushee.enterLiveActivity(id, type, token)` / `Pushee.exitLiveActivity(id)` | iOS Live Activities: registers / removes a running activity's update token. See [Live Activities](#live-activities-ios). |
 | `Pushee.setPushToStartToken(type, token)` / `Pushee.removePushToStartToken(type)` / `Pushee.setupDefaultLiveActivities()` | iOS push-to-start tokens (17.2+) and automatic registration for the default attributes type. |
-| `Pushee.onNotificationReceived` | Pushes that arrived in the foreground (and on Android, those the SDK displayed). |
-| `Pushee.onNotificationOpened` | Taps, with `actionId` for buttons. Events are kept until the first listener subscribes. |
+| `Pushee.onNotificationReceived` | Pushes that arrived in the foreground (and on Android, those the SDK displayed), and silent pushes (`silent: true`). |
+| `Pushee.onNotificationOpened` | Taps, with `actionId` for buttons and `launchUrl` when the push has one. Events are kept until the first listener subscribes. |
+| `Pushee.setBadgeCount(int)` | iOS: sets the app icon badge and the count the extension adds `increment` badges to. No-op on Android. |
 | `Pushee.onRegistered` / `Pushee.subscriberId` | Registration results; the subscriber id your backend can target. |
 | `Pushee.inAppMessages` | In-app messages (modal, banners, full screen, card) configured in the dashboard: triggers, events, pause / resume, click listener. Render them with `PusheeInAppMessageHost`; see [In-app messages](#in-app-messages). |
 
@@ -192,6 +193,18 @@ Pushee.setForegroundPresentationHandler(
 ```
 
 The native layer asks the handler for every push that arrives while the app is in the foreground (iOS `willPresent`; Android when the SDK renders the push itself) and waits about **3 seconds**. It shows the push on timeout, when the handler throws, when no handler is set or when Flutter is not running (the Dart side gives up after 2.5 s). Hidden pushes are still reported as `received` and still arrive in `onNotificationReceived`.
+
+### Launch URL, silent push, badge
+
+- **Launch URL.** A tap on the notification body (not on an action button) opens the push's launch URL through the system: `http(s)` in the browser or the app that claims the link, other schemes as a deep link. `javascript:`, `data:`, `file:` and unparsable values are logged and skipped. `PusheeNotification.launchUrl` carries it (on Android it also stays in `data['pushee_url']`); `Pushee.init(appKey, openLaunchUrl: false)` leaves opening it to your `onNotificationOpened` listener. `clicked` is reported either way.
+- **Silent push.** Nothing is shown; the push arrives in `onNotificationReceived` with `silent: true` and its `data`. iOS needs the **Background Modes > Remote notifications** capability; iOS throttles background pushes and may drop them.
+- **Android large icon and group.** For pushes the SDK renders itself (foreground), the large icon (a drawable name of your app or an https image) and the group are applied; once a group shows more than one notification a summary with the group's summary text is posted.
+- **Badge increment (iOS).** The Notification Service Extension adds `increment` badges to a count it shares with the app. Add an **App Group** to both the Runner and the extension target and name it in **both** `Info.plist` files:
+  ```xml
+  <key>PusheeAppGroup</key>
+  <string>group.com.acme.app</string>
+  ```
+  Call `Pushee.setBadgeCount(0)` when the user has seen what the badge counted.
 
 ### Live Activities (iOS)
 
@@ -336,6 +349,7 @@ The Dart layer is covered by unit tests (mocked method channel and HTTP client).
 - Keychain items with `AfterFirstUnlockThisDeviceOnly` in a shared access group, read by the extension while the phone is locked; the missing-entitlement fallback.
 - The extension: image download and attachment, registering categories from the extension (the first push with a new set of buttons may show without them if iOS reads the categories before the registration lands), `received` within the extension's time budget.
 - Android: `PusheeMessagingService` receiving messages and token refreshes, the rendered notification (channel, icon meta-data, BigPictureStyle image, up to 3 action buttons, PendingIntent extras), Android 13+ permission flow, taps on FCM-rendered background notifications delivering `pushee_id` in the launch intent extras, Android 12+ notification trampoline rules.
+- 1.1.0 payload options: opening the launch URL on a tap, iOS background pushes through `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)` (plugin application delegate) and Android data-only silent pushes, the Android large icon (drawable or https), group and summary notification, and the extension's App Group badge count with `setBadgeCount` (iOS 16 `UNUserNotificationCenter.setBadgeCount`). The extension's badge arithmetic was run with `swiftc` on macOS; the Dart side is unit-tested.
 - Android Keystore-backed storage (AES-GCM) across app updates, and the backup exclusion rules.
 - `FirebaseMessaging.deleteToken()` + `getToken()` yielding a new token for the 401 recovery.
 - The `firebase_messaging` conflict statement (which service wins when both are installed).

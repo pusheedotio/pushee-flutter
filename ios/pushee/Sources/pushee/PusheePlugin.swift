@@ -75,9 +75,32 @@ public class PusheePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
             DispatchQueue.main.async {
                 UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
             }
+        case "setBadgeCount":
+            let count = max(0, (args?["count"] as? NSNumber)?.intValue ?? 0)
+            PusheeBadgeCount.set(count, in: PusheeBadgeCount.store())
+            DispatchQueue.main.async {
+                if #available(iOS 16.0, *) {
+                    UNUserNotificationCenter.current().setBadgeCount(count) { _ in result(nil) }
+                } else {
+                    UIApplication.shared.applicationIconBadgeNumber = count
+                    result(nil)
+                }
+            }
         default:
             result(FlutterMethodNotImplemented)
         }
+    }
+
+    /// A silent push (`aps` holds only `content-available`, no alert) shows
+    /// nothing. Pushee's goes to Dart as `received` (with `silent: true`
+    /// there); other pushes are left to other plugins. Needs the Background
+    /// Modes > Remote notifications capability.
+    static func isPusheeSilentPush(_ userInfo: [AnyHashable: Any]) -> Bool {
+        guard userInfo["pushee"] is [String: Any], let aps = userInfo["aps"] as? [String: Any] else {
+            return false
+        }
+        let available = (aps["content-available"] as? NSNumber)?.intValue ?? 0
+        return available == 1 && aps["alert"] == nil
     }
 
     /// iOS 16.1+: observe ActivityKit for `PusheeLiveActivityAttributes` (push-to-start tokens from iOS
@@ -165,6 +188,23 @@ public class PusheePlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
         // The error text says what is missing (e.g. the Push Notifications
         // capability); it never contains a token.
         PusheeNotificationCenter.shared.send(["type": "tokenError", "message": error.localizedDescription])
+    }
+
+    public func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) -> Bool {
+        guard PusheePlugin.isPusheeSilentPush(userInfo) else { return false }
+        PusheeNotificationCenter.shared.send([
+            "type": "received",
+            "payload": PusheeNotificationCenter.plist(userInfo),
+            // Not reported as `received` (as before; the Swift SDK does the same).
+            "background": true,
+        ])
+        // Give Dart a moment to handle the data before iOS suspends the app.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { completionHandler(.newData) }
+        return true
     }
 
     // MARK: FlutterStreamHandler

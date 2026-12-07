@@ -14,39 +14,43 @@ void main() {
   tearDown(() async => h.dispose());
 
   group('device secret', () {
-    test('generated once, stored before the first registration, reused',
-        () async {
-      h = Harness();
-      await h.start();
+    test(
+      'generated once, stored before the first registration, reused',
+      () async {
+        h = Harness();
+        await h.start();
 
-      final secret = h.native.store[StorageKeys.deviceSecret]!;
-      final deviceId = h.native.store[StorageKeys.deviceId]!;
-      expect(secret, matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
+        final secret = h.native.store[StorageKeys.deviceSecret]!;
+        final deviceId = h.native.store[StorageKeys.deviceId]!;
+        expect(secret, matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
 
-      // The write (and its read-back) happened before any HTTP request.
-      final firstWrite = h.native.calls.indexWhere((c) =>
-          c.method == 'secureWrite' &&
-          (c.arguments as Map)['key'] == StorageKeys.deviceSecret);
-      expect(firstWrite, isNonNegative);
+        // The write (and its read-back) happened before any HTTP request.
+        final firstWrite = h.native.calls.indexWhere(
+          (c) =>
+              c.method == 'secureWrite' &&
+              (c.arguments as Map)['key'] == StorageKeys.deviceSecret,
+        );
+        expect(firstWrite, isNonNegative);
 
-      final reg = h.server.to('devices').single;
-      expect(reg.json['device_secret'], secret);
-      expect(reg.json['device_id'], deviceId);
-      expect(reg.json['token'], iosToken);
-      expect(reg.json['platform'], 'ios');
-      expect(reg.json['app_identifier'], 'com.acme.app');
-      expect(reg.json['apns_environment'], 'sandbox');
-      expect(reg.json['notifications_enabled'], true);
-      expect(reg.json['timezone'], 'Europe/Berlin');
-      expect(h.native.store[StorageKeys.subscriberId], subscriberId);
+        final reg = h.server.to('devices').single;
+        expect(reg.json['device_secret'], secret);
+        expect(reg.json['device_id'], deviceId);
+        expect(reg.json['token'], iosToken);
+        expect(reg.json['platform'], 'ios');
+        expect(reg.json['app_identifier'], 'com.acme.app');
+        expect(reg.json['apns_environment'], 'sandbox');
+        expect(reg.json['notifications_enabled'], true);
+        expect(reg.json['timezone'], 'Europe/Berlin');
+        expect(h.native.store[StorageKeys.subscriberId], subscriberId);
 
-      // Next launch: same secret, same device id, registers again (rule 7).
-      await h.relaunch();
-      final second = h.server.to('devices');
-      expect(second, hasLength(2));
-      expect(second[1].json['device_secret'], secret);
-      expect(second[1].json['device_id'], deviceId);
-    });
+        // Next launch: same secret, same device id, registers again (rule 7).
+        await h.relaunch();
+        final second = h.server.to('devices');
+        expect(second, hasLength(2));
+        expect(second[1].json['device_secret'], secret);
+        expect(second[1].json['device_id'], deviceId);
+      },
+    );
 
     test('a failed secure-storage write means no registration', () async {
       h = Harness();
@@ -64,26 +68,28 @@ void main() {
   });
 
   group('registration', () {
-    test('a token delivered later registers; a new token keeps device id and secret',
-        () async {
-      h = Harness();
-      h.native.token = null;
-      await h.start();
-      expect(h.server.sent, isEmpty);
+    test(
+      'a token delivered later registers; a new token keeps device id and secret',
+      () async {
+        h = Harness();
+        h.native.token = null;
+        await h.start();
+        expect(h.server.sent, isEmpty);
 
-      h.native.emit({'type': 'token', 'token': iosToken});
-      await h.client.idle();
-      expect(h.server.to('devices'), hasLength(1));
+        h.native.emit({'type': 'token', 'token': iosToken});
+        await h.client.idle();
+        expect(h.server.to('devices'), hasLength(1));
 
-      h.server.on('POST devices', [respond(200, registered())]);
-      h.native.emit({'type': 'token', 'token': rotatedIosToken});
-      await h.client.idle();
-      final regs = h.server.to('devices');
-      expect(regs, hasLength(2));
-      expect(regs[1].json['token'], rotatedIosToken);
-      expect(regs[1].json['device_id'], regs[0].json['device_id']);
-      expect(regs[1].json['device_secret'], regs[0].json['device_secret']);
-    });
+        h.server.on('POST devices', [respond(200, registered())]);
+        h.native.emit({'type': 'token', 'token': rotatedIosToken});
+        await h.client.idle();
+        final regs = h.server.to('devices');
+        expect(regs, hasLength(2));
+        expect(regs[1].json['token'], rotatedIosToken);
+        expect(regs[1].json['device_id'], regs[0].json['device_id']);
+        expect(regs[1].json['device_secret'], regs[0].json['device_secret']);
+      },
+    );
 
     test('network errors and 5xx retry with growing backoff', () async {
       h = Harness();
@@ -100,64 +106,78 @@ void main() {
       expect(h.client.subscriberId, subscriberId);
     });
 
-    test('gives up after maxAttempts and retries on the next foreground',
-        () async {
-      h = Harness();
-      h.server.offline = true;
-      await h.start();
-      expect(h.server.to('devices'), hasLength(h.client.maxAttempts));
-      h.server.offline = false;
-      await h.client.onForeground();
-      await h.client.idle();
-      expect(h.client.subscriberId, subscriberId);
-    });
+    test(
+      'gives up after maxAttempts and retries on the next foreground',
+      () async {
+        h = Harness();
+        h.server.offline = true;
+        await h.start();
+        expect(h.server.to('devices'), hasLength(h.client.maxAttempts));
+        h.server.offline = false;
+        await h.client.onForeground();
+        await h.client.idle();
+        expect(h.client.subscriberId, subscriberId);
+      },
+    );
 
     test('429 waits at least Retry-After', () async {
       h = Harness();
       h.server.on('POST devices', [
-        respond(429, {'message': 'Too Many Attempts.'},
-            headers: {'retry-after': '30'}),
+        respond(
+          429,
+          {'message': 'Too Many Attempts.'},
+          headers: {'retry-after': '30'},
+        ),
         respond(201, registered()),
       ]);
       await h.start();
-      expect(h.sleeps.single, greaterThanOrEqualTo(const Duration(seconds: 30)));
+      expect(
+        h.sleeps.single,
+        greaterThanOrEqualTo(const Duration(seconds: 30)),
+      );
       expect(h.server.to('devices'), hasLength(2));
     });
 
-    test('402 subscriber_limit_reached: no retry, logged once, paused 1 hour',
-        () async {
-      h = Harness();
-      h.server.on('POST devices', [respond(402, subscriberLimit)]);
-      await h.start();
-      expect(h.server.to('devices'), hasLength(1));
-      expect(h.sleeps, isEmpty);
-      final errors = h.errorLogs();
-      expect(errors, hasLength(1));
-      expect(errors.single, contains('subscriber_limit_reached'));
+    test(
+      '402 subscriber_limit_reached: no retry, logged once, paused 1 hour',
+      () async {
+        h = Harness();
+        h.server.on('POST devices', [respond(402, subscriberLimit)]);
+        await h.start();
+        expect(h.server.to('devices'), hasLength(1));
+        expect(h.sleeps, isEmpty);
+        final errors = h.errorLogs();
+        expect(errors, hasLength(1));
+        expect(errors.single, contains('subscriber_limit_reached'));
 
-      // Launch within the hour: no request at all.
-      h.now = h.now.add(const Duration(minutes: 59));
-      await h.relaunch();
-      expect(h.server.to('devices'), hasLength(1));
+        // Launch within the hour: no request at all.
+        h.now = h.now.add(const Duration(minutes: 59));
+        await h.relaunch();
+        expect(h.server.to('devices'), hasLength(1));
 
-      // After the hour the next launch registers again.
-      h.server.on('POST devices', [respond(201, registered())]);
-      h.now = h.now.add(const Duration(minutes: 2));
-      await h.relaunch();
-      expect(h.server.to('devices'), hasLength(2));
-      expect(h.native.store.containsKey(StorageKeys.registrationBlockedUntil),
-          isFalse);
-    });
+        // After the hour the next launch registers again.
+        h.server.on('POST devices', [respond(201, registered())]);
+        h.now = h.now.add(const Duration(minutes: 2));
+        await h.relaunch();
+        expect(h.server.to('devices'), hasLength(2));
+        expect(
+          h.native.store.containsKey(StorageKeys.registrationBlockedUntil),
+          isFalse,
+        );
+      },
+    );
 
-    test('402 does not block identity, tags and events of a known device',
-        () async {
-      h = Harness();
-      await h.start();
-      h.server.on('POST devices', [respond(402, subscriberLimit)]);
-      await h.client.setTags({'plan': 'pro'});
-      await h.client.idle();
-      expect(h.server.to('tags'), hasLength(1));
-    });
+    test(
+      '402 does not block identity, tags and events of a known device',
+      () async {
+        h = Harness();
+        await h.start();
+        h.server.on('POST devices', [respond(402, subscriberLimit)]);
+        await h.client.setTags({'plan': 'pro'});
+        await h.client.idle();
+        expect(h.server.to('tags'), hasLength(1));
+      },
+    );
 
     test('401 on iOS: no retry, the secret is never regenerated', () async {
       h = Harness();
@@ -172,26 +192,30 @@ void main() {
       expect(h.errorLogs().first, contains('cannot be forced'));
     });
 
-    test('401 on Android: rotates the FCM token once and registers it',
-        () async {
-      h = Harness(platform: 'android');
-      h.native.rotatedToken = 'fcm-token-rotated:APA91bH-new';
-      h.server.on('POST devices', [
-        respond(401, unauthenticated),
-        respond(201, registered()),
-      ]);
-      await h.start();
-      expect(h.native.methodNames, contains('rotateToken'));
-      final regs = h.server.to('devices');
-      expect(regs, hasLength(2));
-      expect(regs[1].json['token'], 'fcm-token-rotated:APA91bH-new');
-      expect(regs[1].json['device_secret'], regs[0].json['device_secret']);
-      expect(h.client.subscriberId, subscriberId);
-    });
+    test(
+      '401 on Android: rotates the FCM token once and registers it',
+      () async {
+        h = Harness(platform: 'android');
+        h.native.rotatedToken = 'fcm-token-rotated:APA91bH-new';
+        h.server.on('POST devices', [
+          respond(401, unauthenticated),
+          respond(201, registered()),
+        ]);
+        await h.start();
+        expect(h.native.methodNames, contains('rotateToken'));
+        final regs = h.server.to('devices');
+        expect(regs, hasLength(2));
+        expect(regs[1].json['token'], 'fcm-token-rotated:APA91bH-new');
+        expect(regs[1].json['device_secret'], regs[0].json['device_secret']);
+        expect(h.client.subscriberId, subscriberId);
+      },
+    );
 
     test('404 and 422 are not retried', () async {
       h = Harness();
-      h.server.on('POST devices', [respond(404, {'message': 'Not found.'})]);
+      h.server.on('POST devices', [
+        respond(404, {'message': 'Not found.'}),
+      ]);
       await h.start();
       expect(h.server.to('devices'), hasLength(1));
       expect(h.errorLogs().single, contains('com.acme.app'));
@@ -201,35 +225,42 @@ void main() {
       h.server.on('POST devices', [
         respond(422, {
           'message': 'The token field is required.',
-          'errors': {'token': ['The token field is required.']}
-        })
+          'errors': {
+            'token': ['The token field is required.'],
+          },
+        }),
       ]);
       await h.start();
       expect(h.server.to('devices'), hasLength(1));
       expect(h.sleeps, isEmpty);
     });
 
-    test('foreground re-registers when notifications_enabled changed',
-        () async {
-      h = Harness();
-      await h.start();
-      await h.client.onForeground();
-      await h.client.idle();
-      expect(h.server.to('devices'), hasLength(1)); // nothing changed
+    test(
+      'foreground re-registers when notifications_enabled changed',
+      () async {
+        h = Harness();
+        await h.start();
+        await h.client.onForeground();
+        await h.client.idle();
+        expect(h.server.to('devices'), hasLength(1)); // nothing changed
 
-      h.native.notificationsEnabled = false;
-      await h.client.onForeground();
-      await h.client.idle();
-      final regs = h.server.to('devices');
-      expect(regs, hasLength(2));
-      expect(regs[1].json['notifications_enabled'], false);
-    });
+        h.native.notificationsEnabled = false;
+        await h.client.onForeground();
+        await h.client.idle();
+        final regs = h.server.to('devices');
+        expect(regs, hasLength(2));
+        expect(regs[1].json['notifications_enabled'], false);
+      },
+    );
 
     test('requestPermission re-registers with the new value', () async {
       h = Harness();
       h.native.notificationsEnabled = false;
       await h.start();
-      expect(h.server.to('devices').single.json['notifications_enabled'], false);
+      expect(
+        h.server.to('devices').single.json['notifications_enabled'],
+        false,
+      );
       h.native.permissionResult = true;
       expect(await h.client.requestPermission(), isTrue);
       await h.client.idle();
@@ -246,85 +277,105 @@ void main() {
       final identify = h.server.to('identity').single;
       expect(identify.method, 'PUT');
       expect(identify.path, '/api/v1/sdk/devices/$subscriberId/identity');
-      expect(identify.headers['X-Pushee-Device-Secret'],
-          h.native.store[StorageKeys.deviceSecret]);
-      expect(identify.json,
-          {'external_id': 'user-42', 'identity_hash': testVectorHash});
+      expect(
+        identify.headers['X-Pushee-Device-Secret'],
+        h.native.store[StorageKeys.deviceSecret],
+      );
+      expect(identify.json, {
+        'external_id': 'user-42',
+        'identity_hash': testVectorHash,
+      });
 
       await h.client.logout(removeTags: ['plan']);
       await h.client.idle();
       expect(h.server.to('identity').last.json, {'external_id': null});
       expect(h.server.to('tags').last.json, {
-        'tags': {'plan': null}
+        'tags': {'plan': null},
       });
       expect(h.native.store.containsKey(StorageKeys.externalId), isFalse);
     });
 
-    test('identity.verified false at launch: fetches a fresh hash once',
-        () async {
-      final asked = <String>[];
-      h = Harness(identityHashProvider: (id) async {
-        asked.add(id);
-        return testVectorHash;
-      });
-      await h.start();
-      await h.client.login('user-42');
-      await h.client.idle();
+    test(
+      'identity.verified false at launch: fetches a fresh hash once',
+      () async {
+        final asked = <String>[];
+        h = Harness(
+          identityHashProvider: (id) async {
+            asked.add(id);
+            return testVectorHash;
+          },
+        );
+        await h.start();
+        await h.client.login('user-42');
+        await h.client.idle();
 
-      h.server.on('POST devices',
-          [respond(200, registered(required: true, verified: false))]);
-      await h.relaunch();
-      expect(asked, ['user-42']);
-      expect(h.server.to('identity').last.json,
-          {'external_id': 'user-42', 'identity_hash': testVectorHash});
-      final identifyCount = h.server.to('identity').length;
+        h.server.on('POST devices', [
+          respond(200, registered(required: true, verified: false)),
+        ]);
+        await h.relaunch();
+        expect(asked, ['user-42']);
+        expect(h.server.to('identity').last.json, {
+          'external_id': 'user-42',
+          'identity_hash': testVectorHash,
+        });
+        final identifyCount = h.server.to('identity').length;
 
-      // A second registration in the same launch does not identify again.
-      h.native.notificationsEnabled = false;
-      await h.client.onForeground();
-      await h.client.idle();
-      expect(h.server.to('identity'), hasLength(identifyCount));
-    });
+        // A second registration in the same launch does not identify again.
+        h.native.notificationsEnabled = false;
+        await h.client.onForeground();
+        await h.client.idle();
+        expect(h.server.to('identity'), hasLength(identifyCount));
+      },
+    );
 
     test('verified true: nothing to do', () async {
       h = Harness();
       await h.start();
       await h.client.login('user-42', identityHash: testVectorHash);
       await h.client.idle();
-      h.server.on('POST devices',
-          [respond(200, registered(required: true, verified: true))]);
+      h.server.on('POST devices', [
+        respond(200, registered(required: true, verified: true)),
+      ]);
       await h.relaunch();
       expect(h.server.to('identity'), hasLength(1));
     });
 
-    test('422 on identity_hash asks the provider once, then gives up',
-        () async {
-      var calls = 0;
-      h = Harness(identityHashProvider: (id) async {
-        calls++;
-        return 'b' * 64;
-      });
-      await h.start();
-      final invalidHash = respond(422, {
-        'message': 'Identity hash is invalid.',
-        'errors': {'identity_hash': ['Identity hash is invalid.']}
-      });
-      h.server.on('PUT identity', [invalidHash, invalidHash]);
-      await h.client.login('user-43', identityHash: testVectorHash);
-      await h.client.idle();
-      final sent = h.server.to('identity');
-      expect(sent, hasLength(2));
-      expect(sent[1].json['identity_hash'], 'b' * 64);
-      expect(calls, 1);
-      expect(h.client.outbox, isEmpty);
-    });
+    test(
+      '422 on identity_hash asks the provider once, then gives up',
+      () async {
+        var calls = 0;
+        h = Harness(
+          identityHashProvider: (id) async {
+            calls++;
+            return 'b' * 64;
+          },
+        );
+        await h.start();
+        final invalidHash = respond(422, {
+          'message': 'Identity hash is invalid.',
+          'errors': {
+            'identity_hash': ['Identity hash is invalid.'],
+          },
+        });
+        h.server.on('PUT identity', [invalidHash, invalidHash]);
+        await h.client.login('user-43', identityHash: testVectorHash);
+        await h.client.idle();
+        final sent = h.server.to('identity');
+        expect(sent, hasLength(2));
+        expect(sent[1].json['identity_hash'], 'b' * 64);
+        expect(calls, 1);
+        expect(h.client.outbox, isEmpty);
+      },
+    );
 
     test('invalid input throws synchronously', () async {
       h = Harness();
       await h.start();
       expect(() => h.client.login(''), throwsArgumentError);
-      expect(() => h.client.login('u', identityHash: 'nope'),
-          throwsArgumentError);
+      expect(
+        () => h.client.login('u', identityHash: 'nope'),
+        throwsArgumentError,
+      );
     });
   });
 
@@ -338,7 +389,7 @@ void main() {
       h.native.emit({'type': 'token', 'token': iosToken});
       await h.client.idle();
       expect(h.server.to('tags').single.json, {
-        'tags': {'plan': null, 'level': 7, 'logged_in': true}
+        'tags': {'plan': null, 'level': 7, 'logged_in': true},
       });
     });
 
@@ -348,7 +399,9 @@ void main() {
       h.server.on('POST devices', [respond(200, registered())]);
       h.server.on('PUT tags', [
         respond(401, unauthenticated),
-        respond(200, {'tags': {'plan': 'pro'}}),
+        respond(200, {
+          'tags': {'plan': 'pro'},
+        }),
       ]);
       await h.client.setTags({'plan': 'pro'});
       await h.client.idle();
@@ -380,14 +433,18 @@ void main() {
       h.bus.opened.stream.listen(opened.add);
       final payload = {
         'aps': {
-          'alert': {'title': 'Order shipped'}
+          'alert': {'title': 'Order shipped'},
         },
         'order_id': '1042',
         'pushee': {'id': notificationId},
       };
       h.native.emit({'type': 'received', 'payload': payload});
       h.native.emit({'type': 'received', 'payload': payload}); // duplicate
-      h.native.emit({'type': 'opened', 'payload': payload, 'actionId': 'track'});
+      h.native.emit({
+        'type': 'opened',
+        'payload': payload,
+        'actionId': 'track',
+      });
       await h.client.idle();
 
       expect(received.map((n) => n.id), [notificationId, notificationId]);
@@ -408,26 +465,31 @@ void main() {
       ]);
     });
 
-    test('a tap that launched the app (buffered natively) is reported',
-        () async {
-      h = Harness(platform: 'android');
-      h.native.emit({
-        'type': 'opened',
-        'payload': {
-          'data': {'pushee_id': notificationId, 'deep_link': 'acme://x'}
-        },
-      });
-      await h.start();
-      final opened = await h.bus.opened.stream.first;
-      expect(opened.data['deep_link'], 'acme://x');
-      expect(h.server.to('events').single.json['type'], 'clicked');
-    });
+    test(
+      'a tap that launched the app (buffered natively) is reported',
+      () async {
+        h = Harness(platform: 'android');
+        h.native.emit({
+          'type': 'opened',
+          'payload': {
+            'data': {'pushee_id': notificationId, 'deep_link': 'acme://x'},
+          },
+        });
+        await h.start();
+        final opened = await h.bus.opened.stream.first;
+        expect(opened.data['deep_link'], 'acme://x');
+        expect(h.server.to('events').single.json['type'], 'clicked');
+      },
+    );
 
     test('offline events survive a relaunch and are sent later', () async {
       h = Harness();
       await h.start();
       h.server.offline = true;
-      await h.client.trackNotificationEvent(notificationId, PusheeEventType.opened);
+      await h.client.trackNotificationEvent(
+        notificationId,
+        PusheeEventType.opened,
+      );
       await h.client.idle();
       expect(h.client.outbox, hasLength(1));
       expect(h.native.store[StorageKeys.outbox], contains(notificationId));
@@ -443,7 +505,10 @@ void main() {
       h = Harness();
       await h.start();
       h.server.offline = true;
-      await h.client.trackNotificationEvent(notificationId, PusheeEventType.received);
+      await h.client.trackNotificationEvent(
+        notificationId,
+        PusheeEventType.received,
+      );
       await h.client.idle();
       h.server.offline = false;
       h.now = h.now.add(const Duration(hours: 2));
@@ -456,7 +521,7 @@ void main() {
     test('a received event persisted natively long ago is not sent', () async {
       h = Harness(platform: 'android');
       final payload = {
-        'data': {'pushee_id': notificationId}
+        'data': {'pushee_id': notificationId},
       };
       h.native.emit({
         'type': 'received',
@@ -466,13 +531,14 @@ void main() {
       h.native.emit({
         'type': 'received',
         'payload': {
-          'data': {'pushee_id': 'n-recent'}
+          'data': {'pushee_id': 'n-recent'},
         },
         'at': h.now.subtract(const Duration(minutes: 5)).millisecondsSinceEpoch,
       });
       await h.start();
-      expect(h.server.to('events').map((s) => s.json['notification']),
-          ['n-recent']);
+      expect(h.server.to('events').map((s) => s.json['notification']), [
+        'n-recent',
+      ]);
     });
 
     test('204 is never retried; 422 is dropped', () async {
@@ -481,53 +547,57 @@ void main() {
       h.server.on('POST events', [
         respond(422, {
           'message': 'The selected type is invalid.',
-          'errors': {'type': ['The selected type is invalid.']}
-        })
+          'errors': {
+            'type': ['The selected type is invalid.'],
+          },
+        }),
       ]);
-      await h.client.trackNotificationEvent(notificationId, PusheeEventType.clicked);
+      await h.client.trackNotificationEvent(
+        notificationId,
+        PusheeEventType.clicked,
+      );
       await h.client.idle();
       expect(h.server.to('events'), hasLength(1));
       expect(h.client.outbox, isEmpty);
     });
   });
 
-  test('no log line contains the secret, the token, the app key or a hash',
-      () async {
-    h = Harness(identityHashProvider: (_) async => testVectorHash);
-    h.server.on('POST devices', [
-      respond(503, {'message': 'x'}),
-      respond(201, registered(required: true)),
-      respond(401, unauthenticated),
-      respond(402, subscriberLimit),
-    ]);
-    await h.start();
-    await h.client.login('user-42', identityHash: testVectorHash);
-    await h.client.setTags({'plan': 'pro'});
-    h.native.emit({'type': 'token', 'token': rotatedIosToken});
-    await h.client.idle();
-    await h.relaunch();
-    final secret = h.native.store[StorageKeys.deviceSecret]!;
-    expect(h.logs, isNotEmpty);
-    for (final (_, message) in h.logs) {
-      for (final sensitive in [
-        secret,
-        iosToken,
-        rotatedIosToken,
-        appKey,
-        testVectorHash,
-      ]) {
-        expect(message, isNot(contains(sensitive)));
+  test(
+    'no log line contains the secret, the token, the app key or a hash',
+    () async {
+      h = Harness(identityHashProvider: (_) async => testVectorHash);
+      h.server.on('POST devices', [
+        respond(503, {'message': 'x'}),
+        respond(201, registered(required: true)),
+        respond(401, unauthenticated),
+        respond(402, subscriberLimit),
+      ]);
+      await h.start();
+      await h.client.login('user-42', identityHash: testVectorHash);
+      await h.client.setTags({'plan': 'pro'});
+      h.native.emit({'type': 'token', 'token': rotatedIosToken});
+      await h.client.idle();
+      await h.relaunch();
+      final secret = h.native.store[StorageKeys.deviceSecret]!;
+      expect(h.logs, isNotEmpty);
+      for (final (_, message) in h.logs) {
+        for (final sensitive in [
+          secret,
+          iosToken,
+          rotatedIosToken,
+          appKey,
+          testVectorHash,
+        ]) {
+          expect(message, isNot(contains(sensitive)));
+        }
       }
-    }
-  });
+    },
+  );
 
   test('a REST key is refused', () {
     h = Harness();
     expect(
-      () => PusheeClient(
-        appKey: 'sk_live_123',
-        platform: FakePlatformUnused(),
-      ),
+      () => PusheeClient(appKey: 'sk_live_123', platform: FakePlatformUnused()),
       throwsArgumentError,
     );
   });

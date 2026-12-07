@@ -53,6 +53,12 @@ abstract final class Pushee {
   /// or an earlier launch. Meanwhile [login], [logout], [setTags],
   /// [removeTags] and the Live Activity calls are kept in memory and
   /// replayed once consent is given; events are dropped.
+  ///
+  /// [openLaunchUrl] (default true): a tap on a notification body opens the
+  /// push's launch URL ([PusheeNotification.launchUrl]) through the system,
+  /// http(s) in the browser or the app that claims it, other schemes as a
+  /// deep link. Unsafe URLs (`javascript:`, `data:`, `file:`, ...) are never
+  /// opened. Pass false to handle it yourself in [onNotificationOpened].
   static Future<void> init(
     String appKey, {
     PusheeIdentityHashProvider? identityHashProvider,
@@ -60,6 +66,7 @@ abstract final class Pushee {
     PusheeLogLevel logLevel = PusheeLogLevel.warning,
     PusheeLogHandler? onLog,
     bool consentRequired = false,
+    bool openLaunchUrl = true,
     @visibleForTesting http.Client? httpClient,
     @visibleForTesting PusheePlatform? platform,
   }) async {
@@ -77,13 +84,15 @@ abstract final class Pushee {
       identityHashProvider: identityHashProvider,
       apnsEnvironment: apnsEnvironment,
       consentRequired: consentRequired,
+      openLaunchUrl: openLaunchUrl,
     );
     _client = client;
     final inApp = _inAppController;
     _observer = _LifecycleObserver(client, inApp);
     WidgetsBinding.instance.addObserver(_observer!);
-    _registrations = _bus.registered.stream
-        .listen((_) => unawaited(inApp.onRegistered()));
+    _registrations = _bus.registered.stream.listen(
+      (_) => unawaited(inApp.onRegistered()),
+    );
     await client.start();
     await inApp.attach(ClientInAppBackend(client));
     // The app is already in the foreground: that is the first session.
@@ -130,8 +139,8 @@ abstract final class Pushee {
   /// handler is set (or Flutter is not running). `received` is reported and
   /// [onNotificationReceived] fires either way. Null removes the handler.
   static void setForegroundPresentationHandler(
-          PusheePresentationHandler? handler) =>
-      _require().presentationHandler = handler;
+    PusheePresentationHandler? handler,
+  ) => _require().presentationHandler = handler;
 
   /// Sets the external id (your user id) after your app's login. Pass the
   /// [identityHash] your backend computed (HMAC-SHA256 of [externalId] with
@@ -163,8 +172,10 @@ abstract final class Pushee {
   /// token (16 to 400 hex characters), and
   /// [PusheeUnsupportedPlatformException] on Android.
   static Future<void> enterLiveActivity(
-          String activityId, String activityType, String token) =>
-      _require().enterLiveActivity(activityId, activityType, token);
+    String activityId,
+    String activityType,
+    String token,
+  ) => _require().enterLiveActivity(activityId, activityType, token);
 
   /// iOS Live Activities: removes this device's token for [activityId] (call
   /// it when the activity ended).
@@ -197,9 +208,10 @@ abstract final class Pushee {
   /// (Was `trackEvent(notificationId, type)` in 0.1.0; [trackEvent] now
   /// tracks custom app events.)
   static Future<void> trackNotificationEvent(
-          String notificationId, PusheeEventType type, {String? action}) =>
-      _require()
-          .trackNotificationEvent(notificationId, type, action: action);
+    String notificationId,
+    PusheeEventType type, {
+    String? action,
+  }) => _require().trackNotificationEvent(notificationId, type, action: action);
 
   /// Tracks a custom app event, e.g. `Pushee.trackEvent('purchase', properties:
   /// {'sku': 'A-1'}, value: 9.99)`.
@@ -215,12 +227,16 @@ abstract final class Pushee {
   /// tracked within 24 hours after the user opened a Pushee notification
   /// carries that notification's id, so the dashboard can attribute it.
   /// Without privacy consent (see [init]) events are dropped.
-  static Future<void> trackEvent(String name,
-          {Map<String, Object?>? properties, num? value}) =>
-      _require().trackEvent(name, properties: properties, value: value);
+  static Future<void> trackEvent(
+    String name, {
+    Map<String, Object?>? properties,
+    num? value,
+  }) => _require().trackEvent(name, properties: properties, value: value);
 
   /// Notifications that arrived while the app was in the foreground (iOS and
-  /// Android) or that the Android layer displayed.
+  /// Android) or that the Android layer displayed, and silent pushes
+  /// ([PusheeNotification.silent]; iOS needs the Background Modes > Remote
+  /// notifications capability for those).
   static Stream<PusheeNotification> get onNotificationReceived =>
       _bus.received.stream;
 
@@ -230,9 +246,16 @@ abstract final class Pushee {
   static Stream<PusheeNotification> get onNotificationOpened =>
       _bus.opened.stream;
 
+  /// iOS: sets the app icon badge to [count] and stores it as the count the
+  /// Notification Service Extension adds `badge_increment` pushes to (shared
+  /// through the App Group named by `PusheeAppGroup` in both Info.plists).
+  /// Call `setBadgeCount(0)` when the user has seen what the badge counted.
+  /// Android: does nothing (launchers count notifications themselves).
+  static Future<void> setBadgeCount(int count) =>
+      _require().setBadgeCount(count);
+
   /// Successful registrations (each launch, each token change).
-  static Stream<PusheeRegistration> get onRegistered =>
-      _bus.registered.stream;
+  static Stream<PusheeRegistration> get onRegistered => _bus.registered.stream;
 
   /// The Message Center (inbox) of this device, or of the signed-in user
   /// when their external id is identity-verified (then all their devices

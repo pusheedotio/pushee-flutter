@@ -32,6 +32,8 @@ class PusheeNotification {
     this.data = const {},
     this.actions = const [],
     this.actionId,
+    this.launchUrl,
+    this.silent = false,
   });
 
   /// The Pushee notification id, the value reported in events.
@@ -48,15 +50,28 @@ class PusheeNotification {
   /// Null when the notification itself was tapped.
   final String? actionId;
 
+  /// The push's launch URL (`pushee.url` on iOS, `pushee_url` on Android),
+  /// as sent. A tap on the notification body opens it unless
+  /// `Pushee.init(openLaunchUrl: false)`. On Android it also stays in
+  /// [data] as `pushee_url`.
+  final String? launchUrl;
+
+  /// True for a silent (background) push: nothing was shown, only [data] is
+  /// handed to the app (iOS: `aps` holds only `content-available`; Android:
+  /// `pushee_silent: "true"`).
+  final bool silent;
+
   PusheeNotification withActionId(String? actionId) => PusheeNotification(
-        id: id,
-        title: title,
-        body: body,
-        imageUrl: imageUrl,
-        data: data,
-        actions: actions,
-        actionId: actionId,
-      );
+    id: id,
+    title: title,
+    body: body,
+    imageUrl: imageUrl,
+    data: data,
+    actions: actions,
+    actionId: actionId,
+    launchUrl: launchUrl,
+    silent: silent,
+  );
 
   /// Parses an APNs `userInfo` dictionary (see the iOS payload in
   /// docs/sdk-contract.md).
@@ -78,6 +93,7 @@ class PusheeNotification {
       if (value == null) return;
       data[key] = value is String ? value : jsonEncode(value);
     });
+    final contentAvailable = aps['content-available'];
     return PusheeNotification(
       id: _string(pushee['id']),
       title: title,
@@ -85,6 +101,9 @@ class PusheeNotification {
       imageUrl: _string(pushee['image']),
       data: data,
       actions: _actions(pushee['actions']),
+      launchUrl: _string(pushee['url']),
+      silent:
+          alert == null && (contentAvailable == 1 || contentAvailable == true),
     );
   }
 
@@ -98,6 +117,8 @@ class PusheeNotification {
     String? actionsJson;
     String? id;
     String? image;
+    String? url;
+    var silent = false;
     raw.forEach((key, value) {
       if (key is! String || value == null) return;
       final v = value is String ? value : value.toString();
@@ -108,6 +129,12 @@ class PusheeNotification {
           actionsJson = v;
         case 'pushee_image':
           image = v;
+        case 'pushee_url':
+          // Kept in data as well (apps that read it there keep working).
+          url = v;
+          data[key] = v;
+        case 'pushee_silent':
+          silent = v == 'true';
         default:
           if (_isFcmInternalKey(key)) return;
           data[key] = v;
@@ -128,6 +155,8 @@ class PusheeNotification {
       imageUrl: image ?? _string(message['image']),
       data: data,
       actions: actions,
+      launchUrl: _string(url),
+      silent: silent,
     );
   }
 
@@ -164,7 +193,8 @@ class PusheeNotification {
 
   @override
   String toString() =>
-      'PusheeNotification(id: $id, title: $title, actionId: $actionId)';
+      'PusheeNotification(id: $id, title: $title, actionId: $actionId, '
+      'silent: $silent)';
 }
 
 /// Event types accepted by `POST /api/v1/sdk/events`.
@@ -209,10 +239,10 @@ enum PusheeApnsEnvironment {
   final String wireName;
 
   static PusheeApnsEnvironment? parse(Object? value) => switch (value) {
-        'production' => production,
-        'sandbox' => sandbox,
-        _ => null,
-      };
+    'production' => production,
+    'sandbox' => sandbox,
+    _ => null,
+  };
 }
 
 /// Log levels of the SDK. Messages never contain the device secret, the
@@ -224,12 +254,12 @@ typedef PusheeLogHandler = void Function(PusheeLogLevel level, String message);
 /// Called when the SDK needs a fresh identity hash for [externalId] from the
 /// app's own backend (for example after the project's identity secret was
 /// rotated). Return null when no hash is available.
-typedef PusheeIdentityHashProvider = Future<String?> Function(
-    String externalId);
+typedef PusheeIdentityHashProvider =
+    Future<String?> Function(String externalId);
 
 /// Decides whether a notification that arrived while the app is in the
 /// foreground is shown. Return false to hide it (for example because the
 /// app already shows the same content live). `received` is reported and
 /// `Pushee.onNotificationReceived` fires either way.
-typedef PusheePresentationHandler = FutureOr<bool> Function(
-    PusheeNotification notification);
+typedef PusheePresentationHandler =
+    FutureOr<bool> Function(PusheeNotification notification);

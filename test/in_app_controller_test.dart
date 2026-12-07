@@ -39,27 +39,33 @@ void main() {
   });
 
   group('session start', () {
-    test('fetches, caches, shows the session_start message, reports impression',
-        () async {
-      backend.responses = [ok([wireMessage('a')])];
-      await foreground();
+    test(
+      'fetches, caches, shows the session_start message, reports impression',
+      () async {
+        backend.responses = [
+          ok([wireMessage('a')]),
+        ];
+        await foreground();
 
-      expect(backend.fetchedWithEtag, [null]);
-      expect(c.current.value?.id, 'a');
-      expect(backend.reports, [('a', 'impression', null)]);
-      expect(c.localState['a']!.count, 1);
-      expect(c.localState['a']!.lastShownAt, time.now);
+        expect(backend.fetchedWithEtag, [null]);
+        expect(c.current.value?.id, 'a');
+        expect(backend.reports, [('a', 'impression', null)]);
+        expect(c.localState['a']!.count, 1);
+        expect(c.localState['a']!.lastShownAt, time.now);
 
-      final cache = jsonDecode(backend.store[InAppStorageKeys.cache]!) as Map;
-      expect(cache['etag'], '"v1"');
-      expect(cache['subscriber_id'], 'sub_1');
-      expect((cache['messages'] as List).single['id'], 'a');
-      final state = jsonDecode(backend.store[InAppStorageKeys.state]!) as Map;
-      expect(state['messages']['a']['count'], 1);
-    });
+        final cache = jsonDecode(backend.store[InAppStorageKeys.cache]!) as Map;
+        expect(cache['etag'], '"v1"');
+        expect(cache['subscriber_id'], 'sub_1');
+        expect((cache['messages'] as List).single['id'], 'a');
+        final state = jsonDecode(backend.store[InAppStorageKeys.state]!) as Map;
+        expect(state['messages']['a']['count'], 1);
+      },
+    );
 
     test('offline: the cache from an earlier launch is used', () async {
-      backend.responses = [ok([wireMessage('a')])];
+      backend.responses = [
+        ok([wireMessage('a')]),
+      ];
       await foreground();
       c.dismiss(c.current.value!);
 
@@ -73,7 +79,9 @@ void main() {
     });
 
     test('304 keeps the cache; 5xx and 429 fall back to it', () async {
-      backend.responses = [ok([wireMessage('a')])];
+      backend.responses = [
+        ok([wireMessage('a')]),
+      ];
       await foreground();
       c.dismiss(c.current.value!);
 
@@ -106,36 +114,43 @@ void main() {
       expect(backend.fetchedWithEtag, hasLength(2));
     });
 
-    test('30 minutes in the background start a new session; less does not',
-        () async {
-      backend.responses = [ok([wireMessage('a')])];
-      await foreground();
-      c.dismiss(c.current.value!);
+    test(
+      '30 minutes in the background start a new session; less does not',
+      () async {
+        backend.responses = [
+          ok([wireMessage('a')]),
+        ];
+        await foreground();
+        c.dismiss(c.current.value!);
 
-      await background(const Duration(minutes: 29));
-      await foreground();
-      expect(c.current.value, isNull);
-      expect(backend.fetchedWithEtag, hasLength(1));
+        await background(const Duration(minutes: 29));
+        await foreground();
+        expect(c.current.value, isNull);
+        expect(backend.fetchedWithEtag, hasLength(1));
 
-      // `inactive` alone (system dialog) is not background.
-      c.lifecycleChanged(AppLifecycleState.inactive);
-      await time.advance(const Duration(hours: 1));
-      await foreground();
-      expect(backend.fetchedWithEtag, hasLength(1));
+        // `inactive` alone (system dialog) is not background.
+        c.lifecycleChanged(AppLifecycleState.inactive);
+        await time.advance(const Duration(hours: 1));
+        await foreground();
+        expect(backend.fetchedWithEtag, hasLength(1));
 
-      await background(const Duration(minutes: 30));
-      await foreground();
-      expect(backend.fetchedWithEtag, hasLength(2));
-      expect(c.current.value?.id, 'a');
-    });
+        await background(const Duration(minutes: 30));
+        await foreground();
+        expect(backend.fetchedWithEtag, hasLength(2));
+        expect(c.current.value?.id, 'a');
+      },
+    );
 
     test('not registered yet: fetches once the device registers', () async {
       backend.subscriberId = null;
       backend.responses = [
         ok([
-          wireMessage('a', triggers: [
-            {'type': 'trigger', 'key': 'x', 'op': 'exists'},
-          ]),
+          wireMessage(
+            'a',
+            triggers: [
+              {'type': 'trigger', 'key': 'x', 'op': 'exists'},
+            ],
+          ),
         ]),
       ];
       c.addTrigger('x', true);
@@ -149,7 +164,9 @@ void main() {
     });
 
     test('a cache that belongs to another subscriber is never shown', () async {
-      backend.responses = [ok([wireMessage('a')])];
+      backend.responses = [
+        ok([wireMessage('a')]),
+      ];
       await foreground();
       c.detach();
 
@@ -163,7 +180,9 @@ void main() {
 
     test('nothing without consent', () async {
       backend.allowed = false;
-      backend.responses = [ok([wireMessage('a')])];
+      backend.responses = [
+        ok([wireMessage('a')]),
+      ];
       await foreground();
       expect(backend.fetchedWithEtag, isEmpty);
       expect(c.current.value, isNull);
@@ -174,12 +193,19 @@ void main() {
     test('triggers, events and one message at a time', () async {
       backend.responses = [
         ok([
-          wireMessage('level', priority: 1, triggers: [
-            {'type': 'trigger', 'key': 'level', 'op': 'gt', 'value': 4},
-          ]),
-          wireMessage('checkout', triggers: [
-            {'type': 'event', 'name': 'checkout_done'},
-          ]),
+          wireMessage(
+            'level',
+            priority: 1,
+            triggers: [
+              {'type': 'trigger', 'key': 'level', 'op': 'gt', 'value': 4},
+            ],
+          ),
+          wireMessage(
+            'checkout',
+            triggers: [
+              {'type': 'event', 'name': 'checkout_done'},
+            ],
+          ),
         ]),
       ];
       await foreground();
@@ -207,12 +233,18 @@ void main() {
     test('pause skips evaluations; resume evaluates states', () async {
       backend.responses = [
         ok([
-          wireMessage('evt', triggers: [
-            {'type': 'event', 'name': 'e'},
-          ]),
-          wireMessage('state', triggers: [
-            {'type': 'trigger', 'key': 'k', 'op': 'eq', 'value': '1'},
-          ]),
+          wireMessage(
+            'evt',
+            triggers: [
+              {'type': 'event', 'name': 'e'},
+            ],
+          ),
+          wireMessage(
+            'state',
+            triggers: [
+              {'type': 'trigger', 'key': 'k', 'op': 'eq', 'value': '1'},
+            ],
+          ),
         ]),
       ];
       await foreground();
@@ -229,9 +261,12 @@ void main() {
     test('session_time fires with a timer; a new session re-arms it', () async {
       backend.responses = [
         ok([
-          wireMessage('timed', triggers: [
-            {'type': 'session_time', 'seconds': 30},
-          ]),
+          wireMessage(
+            'timed',
+            triggers: [
+              {'type': 'session_time', 'seconds': 30},
+            ],
+          ),
         ]),
       ];
       await foreground();
@@ -252,9 +287,12 @@ void main() {
     test('nothing is shown in the background', () async {
       backend.responses = [
         ok([
-          wireMessage('evt', triggers: [
-            {'type': 'event', 'name': 'e'},
-          ]),
+          wireMessage(
+            'evt',
+            triggers: [
+              {'type': 'event', 'name': 'e'},
+            ],
+          ),
         ]),
       ];
       await foreground();
@@ -266,9 +304,12 @@ void main() {
     test('every_session: once per session, again in the next', () async {
       backend.responses = [
         ok([
-          wireMessage('a', triggers: [
-            {'type': 'event', 'name': 'e'},
-          ]),
+          wireMessage(
+            'a',
+            triggers: [
+              {'type': 'event', 'name': 'e'},
+            ],
+          ),
         ]),
       ];
       await foreground();
@@ -301,31 +342,48 @@ void main() {
     Future<PusheeInAppMessage> showWith(Map<String, Object?> action) async {
       backend.responses = [
         ok([
-          wireMessage('a', buttons: [
-            {'id': 'b1', 'label': 'Go', 'action': action},
-          ]),
-          wireMessage('follow', triggers: [
-            {'type': 'event', 'name': 'promo_tapped'},
-          ]),
+          wireMessage(
+            'a',
+            buttons: [
+              {'id': 'b1', 'label': 'Go', 'action': action},
+            ],
+          ),
+          wireMessage(
+            'follow',
+            triggers: [
+              {'type': 'event', 'name': 'promo_tapped'},
+            ],
+          ),
         ]),
       ];
       await foreground();
       return c.current.value!;
     }
 
-    test('click reported with button_id, listener first, then the action', () async {
-      final order = <String>[];
-      c.clickListener = (click) {
-        order.add('listener ${click.messageId} ${click.buttonId} ${click.action.type.name}');
-        expect(backend.opened, isEmpty);
-      };
-      final m = await showWith({'type': 'open_url', 'url': 'https://example.com/x'});
-      await c.buttonTapped(m, m.content.buttons.single);
-      expect(order, ['listener a b1 openUrl']);
-      expect(backend.opened, [Uri.parse('https://example.com/x')]);
-      expect(backend.reports, [('a', 'impression', null), ('a', 'click', 'b1')]);
-      expect(c.current.value, isNull);
-    });
+    test(
+      'click reported with button_id, listener first, then the action',
+      () async {
+        final order = <String>[];
+        c.clickListener = (click) {
+          order.add(
+            'listener ${click.messageId} ${click.buttonId} ${click.action.type.name}',
+          );
+          expect(backend.opened, isEmpty);
+        };
+        final m = await showWith({
+          'type': 'open_url',
+          'url': 'https://example.com/x',
+        });
+        await c.buttonTapped(m, m.content.buttons.single);
+        expect(order, ['listener a b1 openUrl']);
+        expect(backend.opened, [Uri.parse('https://example.com/x')]);
+        expect(backend.reports, [
+          ('a', 'impression', null),
+          ('a', 'click', 'b1'),
+        ]);
+        expect(c.current.value, isNull);
+      },
+    );
 
     test('deep_link goes to the app handler first, then the OS', () async {
       final handled = <Uri>[];
@@ -348,15 +406,26 @@ void main() {
     });
 
     test('set_tag, request_push_permission, track_event', () async {
-      var m = await showWith({'type': 'set_tag', 'key': 'plan', 'value': 'pro'});
+      var m = await showWith({
+        'type': 'set_tag',
+        'key': 'plan',
+        'value': 'pro',
+      });
       await c.buttonTapped(m, m.content.buttons.single);
       expect(backend.tags, {'plan': 'pro'});
 
       backend.responses = [
         ok([
-          wireMessage('p', buttons: [
-            {'id': 'b', 'label': 'Allow', 'action': {'type': 'request_push_permission'}},
-          ]),
+          wireMessage(
+            'p',
+            buttons: [
+              {
+                'id': 'b',
+                'label': 'Allow',
+                'action': {'type': 'request_push_permission'},
+              },
+            ],
+          ),
         ]),
       ];
       await background(const Duration(minutes: 31));
@@ -367,12 +436,22 @@ void main() {
 
       backend.responses = [
         ok([
-          wireMessage('t', buttons: [
-            {'id': 'b', 'label': 'Go', 'action': {'type': 'track_event', 'name': 'promo_tapped'}},
-          ]),
-          wireMessage('follow', triggers: [
-            {'type': 'event', 'name': 'promo_tapped'},
-          ]),
+          wireMessage(
+            't',
+            buttons: [
+              {
+                'id': 'b',
+                'label': 'Go',
+                'action': {'type': 'track_event', 'name': 'promo_tapped'},
+              },
+            ],
+          ),
+          wireMessage(
+            'follow',
+            triggers: [
+              {'type': 'event', 'name': 'promo_tapped'},
+            ],
+          ),
         ]),
       ];
       await background(const Duration(minutes: 31));
@@ -404,17 +483,21 @@ void main() {
     expect(backend.reports.last, ('b', 'dismiss', null));
   });
 
-  test('once: an impression the server knows about is not shown again',
-      () async {
-    backend.responses = [
-      ok([
-        wireMessage('a',
+  test(
+    'once: an impression the server knows about is not shown again',
+    () async {
+      backend.responses = [
+        ok([
+          wireMessage(
+            'a',
             frequency: {'type': 'once'},
-            state: {'shown_count': 1, 'last_shown_at': '2026-11-01T00:00:00Z'}),
-      ]),
-    ];
-    await foreground();
-    expect(c.current.value, isNull);
-    expect(backend.reports, isEmpty);
-  });
+            state: {'shown_count': 1, 'last_shown_at': '2026-11-01T00:00:00Z'},
+          ),
+        ]),
+      ];
+      await foreground();
+      expect(c.current.value, isNull);
+      expect(backend.reports, isEmpty);
+    },
+  );
 }

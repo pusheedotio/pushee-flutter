@@ -140,26 +140,34 @@ abstract class PusheePlatform extends PlatformInterface {
   /// [events]. Throws [PusheeUnsupportedPlatformException] elsewhere.
   Future<void> setupDefaultLiveActivities() async =>
       throw const PusheeUnsupportedPlatformException(
-          'Live Activities are only available on iOS');
+        'Live Activities are only available on iOS',
+      );
 
   /// Lets the native layer ask whether to show a notification that arrived
   /// in the foreground (`shouldPresent` with `{payload}`, answered with a
   /// bool). Null removes the handler; the native layer then shows it. The
   /// default implementation does nothing, so the native side always shows.
   void setPresentationHandler(
-      Future<bool> Function(Map<Object?, Object?> payload)? handler) {}
+    Future<bool> Function(Map<Object?, Object?> payload)? handler,
+  ) {}
 
   /// Opens [url] outside Flutter: Android `Intent.ACTION_VIEW`, iOS
   /// `UIApplication.open`. Used by in-app message buttons (`open_url`, and
   /// `deep_link` when the app set no handler). Returns whether something
   /// handled it. The default implementation opens nothing.
   Future<bool> openUrl(Uri url) async => false;
+
+  /// iOS: stores [count] as the badge count shared with the Notification
+  /// Service Extension (App Group `PusheeAppGroup`) and sets the app icon
+  /// badge. Android: does nothing. The default implementation does nothing.
+  Future<void> setBadgeCount(int count) async {}
 }
 
 class MethodChannelPushee extends PusheePlatform {
   static const MethodChannel methodChannel = MethodChannel('dev.pushee/pushee');
-  static const EventChannel eventChannel =
-      EventChannel('dev.pushee/pushee_events');
+  static const EventChannel eventChannel = EventChannel(
+    'dev.pushee/pushee_events',
+  );
 
   Stream<Map<Object?, Object?>>? _events;
 
@@ -190,10 +198,10 @@ class MethodChannelPushee extends PusheePlatform {
   @override
   Future<bool> secureWrite(String key, String value) async {
     try {
-      return await methodChannel.invokeMethod<bool>(
-            'secureWrite',
-            {'key': key, 'value': value},
-          ) ??
+      return await methodChannel.invokeMethod<bool>('secureWrite', {
+            'key': key,
+            'value': value,
+          }) ??
           false;
     } on PlatformException {
       return false;
@@ -221,30 +229,43 @@ class MethodChannelPushee extends PusheePlatform {
 
   @override
   void setPresentationHandler(
-      Future<bool> Function(Map<Object?, Object?> payload)? handler) {
-    methodChannel.setMethodCallHandler(handler == null
-        ? null
-        : (call) async {
-            if (call.method != 'shouldPresent') {
-              throw MissingPluginException(call.method);
-            }
-            final args = call.arguments;
-            final payload = args is Map ? args['payload'] : null;
-            if (payload is! Map) return true;
-            return handler(payload.cast<Object?, Object?>());
-          });
+    Future<bool> Function(Map<Object?, Object?> payload)? handler,
+  ) {
+    methodChannel.setMethodCallHandler(
+      handler == null
+          ? null
+          : (call) async {
+              if (call.method != 'shouldPresent') {
+                throw MissingPluginException(call.method);
+              }
+              final args = call.arguments;
+              final payload = args is Map ? args['payload'] : null;
+              if (payload is! Map) return true;
+              return handler(payload.cast<Object?, Object?>());
+            },
+    );
   }
 
   @override
   Future<bool> openUrl(Uri url) async {
     try {
-      return await methodChannel
-              .invokeMethod<bool>('openUrl', {'url': url.toString()}) ??
+      return await methodChannel.invokeMethod<bool>('openUrl', {
+            'url': url.toString(),
+          }) ??
           false;
     } on PlatformException {
       return false;
     } on MissingPluginException {
       return false;
+    }
+  }
+
+  @override
+  Future<void> setBadgeCount(int count) async {
+    try {
+      await methodChannel.invokeMethod<void>('setBadgeCount', {'count': count});
+    } on MissingPluginException {
+      // Older native layer, or a platform without badges.
     }
   }
 

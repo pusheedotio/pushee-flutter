@@ -20,31 +20,35 @@ Map<String, Object?> wireMessage(
   Object? dismissAfterSeconds,
   Map<String, Object?> state = const {'shown_count': 0, 'last_shown_at': null},
   String? endsAt,
-}) =>
-    {
-      'id': id,
-      'priority': priority,
-      'triggers': triggers,
-      'frequency': {'hours': null, 'max_times': null, ...frequency},
-      'starts_at': null,
-      'ends_at': endsAt,
-      'content': {
-        'layout': layout,
-        'title': 'Title $id',
-        'body': 'Body $id',
-        'image_url': null,
-        'colors': null,
-        'dark_colors': null,
-        'buttons': buttons,
-        'close_button': true,
-        'dismiss_after_seconds': dismissAfterSeconds,
-      },
-      'state': state,
-    };
+}) => {
+  'id': id,
+  'priority': priority,
+  'triggers': triggers,
+  'frequency': {'hours': null, 'max_times': null, ...frequency},
+  'starts_at': null,
+  'ends_at': endsAt,
+  'content': {
+    'layout': layout,
+    'title': 'Title $id',
+    'body': 'Body $id',
+    'image_url': null,
+    'colors': null,
+    'dark_colors': null,
+    'buttons': buttons,
+    'close_button': true,
+    'dismiss_after_seconds': dismissAfterSeconds,
+  },
+  'state': state,
+};
 
 ApiResponse ok(List<Map<String, Object?>> messages, {String etag = '"v1"'}) =>
-    PusheeApi.classify(http.Response(jsonEncode({'messages': messages}), 200,
-        headers: {'etag': etag}));
+    PusheeApi.classify(
+      http.Response(
+        jsonEncode({'messages': messages}),
+        200,
+        headers: {'etag': etag},
+      ),
+    );
 
 ApiResponse status(int code, {Map<String, String> headers = const {}}) =>
     PusheeApi.classify(http.Response('', code, headers: headers));
@@ -68,8 +72,9 @@ class FakeTime {
   Future<void> advance(Duration by) async {
     final end = now.add(by);
     while (true) {
-      final due = _timers.where((t) => t.isActive && !t.due.isAfter(end)).toList()
-        ..sort((a, b) => a.due.compareTo(b.due));
+      final due =
+          _timers.where((t) => t.isActive && !t.due.isAfter(end)).toList()
+            ..sort((a, b) => a.due.compareTo(b.due));
       if (due.isEmpty) break;
       final next = due.first;
       now = next.due;
@@ -138,8 +143,11 @@ class FakeBackend implements InAppBackend {
   }
 
   @override
-  Future<void> report(String messageId, String type, {String? buttonId}) async =>
-      reports.add((messageId, type, buttonId));
+  Future<void> report(
+    String messageId,
+    String type, {
+    String? buttonId,
+  }) async => reports.add((messageId, type, buttonId));
 
   @override
   Future<String?> read(String key) async => store[key];

@@ -130,6 +130,8 @@ class PusheePlugin :
             "setupDefaultLiveActivities" ->
                 result.error("unsupported_platform", "Live Activities are only available on iOS", null)
             "openUrl" -> result.success(openUrl(call.argument<String>("url")))
+            // iOS only (the extension's badge count); launchers count by themselves.
+            "setBadgeCount" -> result.success(null)
             else -> result.notImplemented()
         }
     }

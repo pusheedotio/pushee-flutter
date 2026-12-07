@@ -94,8 +94,7 @@ class InAppMessageView extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: Dismissible(
                   key: ValueKey('pushee-iam-${message.id}'),
-                  direction:
-                      top ? DismissDirection.up : DismissDirection.down,
+                  direction: top ? DismissDirection.up : DismissDirection.down,
                   onDismissed: (_) => onDismiss(),
                   child: _Panel(colors: colors, child: body),
                 ),
@@ -109,7 +108,11 @@ class InAppMessageView extends StatelessWidget {
 }
 
 class _Barrier extends StatelessWidget {
-  const _Barrier({required this.color, required this.onTap, required this.child});
+  const _Barrier({
+    required this.color,
+    required this.onTap,
+    required this.child,
+  });
 
   final Color color;
   final VoidCallback onTap;
@@ -117,17 +120,17 @@ class _Barrier extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Stack(
-        fit: StackFit.expand,
-        children: [
-          GestureDetector(
-            key: const ValueKey('pushee-iam-barrier'),
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: ColoredBox(color: color),
-          ),
-          child,
-        ],
-      );
+    fit: StackFit.expand,
+    children: [
+      GestureDetector(
+        key: const ValueKey('pushee-iam-barrier'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ColoredBox(color: color),
+      ),
+      child,
+    ],
+  );
 }
 
 class _Panel extends StatelessWidget {
@@ -138,23 +141,27 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: const [
-            BoxShadow(color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 8)),
-          ],
+    decoration: BoxDecoration(
+      color: colors.background,
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x33000000),
+          blurRadius: 24,
+          offset: Offset(0, 8),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          // Absorbs taps so they do not reach the barrier behind the panel.
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {},
-            child: Padding(padding: const EdgeInsets.all(20), child: child),
-          ),
-        ),
-      );
+      ],
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      // Absorbs taps so they do not reach the barrier behind the panel.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {},
+        child: Padding(padding: const EdgeInsets.all(20), child: child),
+      ),
+    ),
+  );
 }
 
 class _MessageBody extends StatelessWidget {
@@ -182,8 +189,9 @@ class _MessageBody extends StatelessWidget {
 
     final column = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment:
-          compact ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      crossAxisAlignment: compact
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
         if (image != null) ...[
           ClipRRect(
@@ -215,7 +223,12 @@ class _MessageBody extends StatelessWidget {
           ),
         if (buttons.isNotEmpty) ...[
           SizedBox(height: compact ? 12 : 20),
-          _Buttons(buttons: buttons, colors: colors, onButton: onButton, row: compact),
+          _Buttons(
+            buttons: buttons,
+            colors: colors,
+            onButton: onButton,
+            row: compact,
+          ),
         ],
       ],
     );
@@ -268,7 +281,9 @@ class _Buttons extends StatelessWidget {
             backgroundColor: colors.buttonBackground,
             foregroundColor: colors.buttonText,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           )
         : TextButton.styleFrom(
             foregroundColor: colors.text,
