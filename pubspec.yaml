@@ -1,0 +1,36 @@
+name: pushee
+description: "Pushee push notifications for Flutter: device registration, identity, tags, events and rich push on iOS (APNs) and Android (FCM)."
+version: 1.0.0
+homepage: https://pushee.io/docs/quickstart-flutter
+repository: https://github.com/pusheedotio/pushee-flutter
+issue_tracker: https://github.com/pusheedotio/pushee-flutter/issues
+documentation: https://pushee.io/docs/quickstart-flutter
+topics:
+  - push-notifications
+  - notifications
+  - apns
+  - fcm
+
+environment:
+  sdk: ^3.8.0
+  flutter: '>=3.32.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  plugin_platform_interface: ^2.1.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.pushee.pushee
+        pluginClass: PusheePlugin
+      ios:
+        pluginClass: PusheePlugin

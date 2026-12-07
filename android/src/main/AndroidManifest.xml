@@ -1,0 +1,28 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+: requested by Pushee.requestPermission(). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- Pushee owns FCM push handling. Only one FirebaseMessagingService
+             receives MESSAGING_EVENT, so do not also use firebase_messaging. -->
+        <service
+            android:name="dev.pushee.pushee.PusheeMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- The server sends no channel_id. Background notifications shown by
+             FCM itself use these defaults. Override them in the app manifest
+             with tools:replace="android:value" / "android:resource". -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="pushee_default" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/pushee_ic_notification" />
+    </application>
+</manifest>

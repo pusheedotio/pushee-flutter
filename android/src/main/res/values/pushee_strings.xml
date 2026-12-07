@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Name of the default notification channel in system settings.
+         Define the same string in the app to localise it. -->
+    <string name="pushee_default_channel_name">Notifications</string>
+</resources>

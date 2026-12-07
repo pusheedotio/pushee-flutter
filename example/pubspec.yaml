@@ -1,0 +1,28 @@
+name: pushee_example
+description: "Pushee example app: registration, permission, identity, tags and notification events."
+publish_to: 'none'
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pushee:
+    # In your app: pushee: ^1.0.0
+    path: ../
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  config:
+    # In this monorepo the plugin lives in a folder named `flutter`, not
+    # `pushee`, and Flutter's generated Swift package then names it by the
+    # folder, which Xcode rejects ("identity 'flutter' doesn't match").
+    # The example therefore builds the iOS side with CocoaPods. Apps that
+    # depend on the published package are not affected.
+    enable-swift-package-manager: false
