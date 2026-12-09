@@ -22,8 +22,9 @@ import java.net.URL
 
 /**
  * Builds and shows a notification for an FCM message that reached
- * onMessageReceived (the app is in the foreground; in the background FCM
- * shows the `notification` block itself, without action buttons).
+ * onMessageReceived (the app is in the foreground, or the push is
+ * data-only; in the background FCM shows a `notification` block itself,
+ * without action buttons).
  * Title, body, image (BigPictureStyle) and up to 3 action buttons from
  * `pushee_actions`, large icon (`pushee_large_icon`), group
  * (`pushee_group`) and a group summary (`pushee_group_summary`) once the
@@ -138,11 +139,28 @@ internal object PusheeNotificationRenderer {
             builder.setStyle(NotificationCompat.BigTextStyle().bigText(body))
         }
 
-        parseActions(data["pushee_actions"]).forEachIndexed { index, (id, actionTitle) ->
+        // A button with a `path` posts in the background (PusheeActionReceiver) once the device is
+        // unlocked: Android 12+ (setAuthenticationRequired) with an endpoint set; otherwise it
+        // opens the app like any other.
+        val background = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            PusheeActionReceiver.endpoint(context) != null
+        parseActions(data["pushee_actions"]).forEachIndexed { index, action ->
+            val slot = index + 1
+            val path = action.path?.takeIf { background && PusheeActionReceiver.validPath(it) }
             builder.addAction(
-                0,
-                actionTitle,
-                launchIntent(context, data, title, body, notificationId, id, index + 1),
+                if (path == null) {
+                    NotificationCompat.Action(
+                        0,
+                        action.title,
+                        launchIntent(context, data, title, body, notificationId, action.id, slot),
+                    )
+                } else {
+                    NotificationCompat.Action.Builder(
+                        0,
+                        action.title,
+                        actionIntent(context, path, notificationId, slot),
+                    ).setAuthenticationRequired(true).build()
+                },
             )
         }
 
@@ -199,7 +217,9 @@ internal object PusheeNotificationRenderer {
         NotificationManagerCompat.from(context).notify(TAG, groupSummaryId(group), builder.build())
     }
 
-    fun parseActions(json: String?): List<Pair<String, String>> {
+    data class Action(val id: String, val title: String, val path: String?)
+
+    fun parseActions(json: String?): List<Action> {
         if (json.isNullOrEmpty()) return emptyList()
         return try {
             val array = JSONArray(json)
@@ -207,7 +227,8 @@ internal object PusheeNotificationRenderer {
                 val item = array.optJSONObject(i) ?: return@mapNotNull null
                 val id = item.optString("id")
                 val title = item.optString("title")
-                if (id.isEmpty() || title.isEmpty()) null else id to title
+                val path = item.optString("path").takeIf { it.isNotEmpty() }
+                if (id.isEmpty() || title.isEmpty()) null else Action(id, title, path)
             }
         } catch (_: Exception) {
             emptyList()
@@ -239,6 +260,19 @@ internal object PusheeNotificationRenderer {
         return PendingIntent.getActivity(
             context,
             requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun actionIntent(context: Context, path: String, notificationId: Int, slot: Int): PendingIntent {
+        val intent = Intent(context, PusheeActionReceiver::class.java).apply {
+            putExtra(PusheeActionReceiver.EXTRA_PATH, path)
+            putExtra(EXTRA_NOTIFICATION_ID, notificationId)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            notificationId * 31 + slot,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

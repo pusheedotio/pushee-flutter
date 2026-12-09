@@ -15,6 +15,11 @@
             </intent-filter>
         </service>
 
+        <!-- Background action buttons (an action with a `path`, Android 12+). -->
+        <receiver
+            android:name="dev.pushee.pushee.PusheeActionReceiver"
+            android:exported="false" />
+
         <!-- The server sends no channel_id. Background notifications shown by
              FCM itself use these defaults. Override them in the app manifest
              with tools:replace="android:value" / "android:resource". -->

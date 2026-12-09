@@ -1,6 +1,19 @@
-## Unreleased
+## 1.2.0
 
-- Android: when the app has no launcher activity, the notification tap intent is limited to the app's own package instead of being an implicit intent.
+* Background action buttons: a push action with a `path`
+  (`{"id": "approve", "title": "Approve", "path": "/orders/1/approve"}`)
+  is posted by the native layer to the endpoint set with the new
+  `Pushee.setActionEndpoint(baseUrl, headers: ...)` without opening the
+  app, once the device is unlocked. The credential stays in the Keychain /
+  Keystore; the push carries only the path; no redirects are followed.
+  Success removes the notification, a failure shows it again. iOS: register
+  the category with actions without `.foreground` (add
+  `.authenticationRequired`). Android 12+ (`setAuthenticationRequired`);
+  older versions, and every action without a path or endpoint, open the app
+  as before. Such taps are not reported as `clicked`.
+* Android: when the app has no launcher activity, the notification tap
+  intent is limited to the app's own package instead of being an implicit
+  intent.
 
 ## 1.1.0
 

@@ -254,6 +254,20 @@ abstract final class Pushee {
   static Future<void> setBadgeCount(int count) =>
       _require().setBadgeCount(count);
 
+  /// Where background action buttons post. A push action with a `path`
+  /// (`{"id": "approve", "title": "Approve", "path": "/orders/1/approve"}`)
+  /// is sent as `POST [baseUrl]` + path with [headers] (for example your
+  /// user's `Authorization`) by the native layer, without opening the app,
+  /// once the device is unlocked. Success removes the notification; a
+  /// failure shows it again. The push carries only the path, never the
+  /// credential. Pass null on sign-out. iOS: register the push's category
+  /// with actions without `.foreground`. Android 12+ (older versions open
+  /// the app as before).
+  static Future<void> setActionEndpoint(
+    Uri? baseUrl, {
+    Map<String, String> headers = const {},
+  }) => _require().setActionEndpoint(baseUrl, headers: headers);
+
   /// Successful registrations (each launch, each token change).
   static Stream<PusheeRegistration> get onRegistered => _bus.registered.stream;
 

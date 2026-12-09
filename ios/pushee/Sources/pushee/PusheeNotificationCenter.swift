@@ -102,6 +102,15 @@ public final class PusheeNotificationCenter: NSObject, UNUserNotificationCenterD
         case UNNotificationDefaultActionIdentifier:
             send(["type": "opened", "payload": payload])
         default:
+            if let request = PusheeActions.request(
+                actionId: response.actionIdentifier,
+                userInfo: response.notification.request.content.userInfo
+            ) {
+                PusheeActions.run(request, notification: response.notification) {
+                    DispatchQueue.main.async(execute: completionHandler)
+                }
+                return
+            }
             send(["type": "opened", "payload": payload, "actionId": response.actionIdentifier])
         }
         completionHandler()

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 // Behaviour of the SDK core against docs/sdk-contract.md ("Required client
 // behaviour"), with a mocked method channel and a mocked HTTP client.
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +68,30 @@ void main() {
       expect(h.native.store[StorageKeys.appKey], appKey);
     });
   });
+
+  test(
+    'the action endpoint is stored for the native layer and forgotten',
+    () async {
+      h = Harness();
+      await h.start();
+
+      await h.client.setActionEndpoint(
+        Uri.parse('https://pushee.io/api/mobile/v1'),
+        headers: {'Authorization': 'Bearer t'},
+      );
+      expect(jsonDecode(h.native.store[StorageKeys.actionEndpoint]!), {
+        'base': 'https://pushee.io/api/mobile/v1',
+        'headers': {'Authorization': 'Bearer t'},
+      });
+      expect(
+        () => h.client.setActionEndpoint(Uri.parse('http://pushee.io')),
+        throwsArgumentError,
+      );
+
+      await h.client.setActionEndpoint(null);
+      expect(h.native.store, isNot(contains(StorageKeys.actionEndpoint)));
+    },
+  );
 
   group('registration', () {
     test(

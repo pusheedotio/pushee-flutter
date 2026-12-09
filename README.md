@@ -25,7 +25,7 @@ Requirements: Flutter 3.32+ (Dart 3.8+), iOS 15+, Android 7.0+ (API 24), a Pushe
 
 ```yaml
 dependencies:
-  pushee: ^1.1.0
+  pushee: ^1.2.0
 ```
 
 Remove `firebase_messaging` from `pubspec.yaml` if it is there.
@@ -261,7 +261,7 @@ A rejected hash (422) asks the provider once more, then gives up; it is never re
 | iOS, push with image or buttons arrives while the app is not in the foreground | `received` from the Notification Service Extension |
 | iOS, plain push arrives in the background | none (iOS does not wake the app) |
 | Android, push arrives in the foreground | `received`; the SDK shows the notification (image, buttons) |
-| Android, push arrives in the background | none; FCM shows it **without action buttons** |
+| Android, push arrives in the background | none; FCM shows it **without action buttons** (a push with a background action is data-only, so the SDK shows it with its buttons) |
 | Tap on the notification | `clicked` |
 | Tap on an action button | `clicked` with `action` |
 
@@ -341,6 +341,23 @@ Images and action buttons need a **Notification Service Extension**. The payload
 
 Action buttons open the app; the tap arrives in `onNotificationOpened` with `actionId`.
 
+### Background action buttons
+
+An action with a `path` runs without opening the app: the SDK posts to your API as the signed-in user once the device is unlocked. Set the endpoint after sign-in and clear it on sign-out:
+
+```dart
+await Pushee.setActionEndpoint(Uri.parse('https://api.acme.com/v1'),
+    headers: {'Authorization': 'Bearer $token'});
+// sign-out
+await Pushee.setActionEndpoint(null);
+```
+
+A tap on `{"id": "approve", "title": "Approve", "path": "/orders/1/approve"}` sends `POST https://api.acme.com/v1/orders/1/approve` with those headers (https only, the path must be plain `/a/b-c`, no redirects). A 2xx removes the notification; anything else shows it again. The push carries only the path; the headers stay in the Keychain / Keystore.
+
+- iOS: register the push's category (`ios_category`) with actions **without** `.foreground`, with `.authenticationRequired`.
+- Android 12+: the button needs the device unlocked. Older versions, actions without a path and apps without an endpoint open the app as before.
+- These taps are not reported as `clicked`.
+
 ## Not verified on a device
 
 The Dart layer is covered by unit tests (mocked method channel and HTTP client). The native code compiles (`flutter build apk --debug`, `flutter build ios --no-codesign`, the extension typechecks with `swiftc`) but **none of the following has been run on a real device or against real APNs / FCM**:
@@ -352,6 +369,7 @@ The Dart layer is covered by unit tests (mocked method channel and HTTP client).
 - The extension: image download and attachment, registering categories from the extension (the first push with a new set of buttons may show without them if iOS reads the categories before the registration lands), `received` within the extension's time budget.
 - Android: `PusheeMessagingService` receiving messages and token refreshes, the rendered notification (channel, icon meta-data, BigPictureStyle image, up to 3 action buttons, PendingIntent extras), Android 13+ permission flow, taps on FCM-rendered background notifications delivering `pushee_id` in the launch intent extras, Android 12+ notification trampoline rules.
 - 1.1.0 payload options: opening the launch URL on a tap, iOS background pushes through `application(_:didReceiveRemoteNotification:fetchCompletionHandler:)` (plugin application delegate) and Android data-only silent pushes, the Android large icon (drawable or https), group and summary notification, and the extension's App Group badge count with `setBadgeCount` (iOS 16 `UNUserNotificationCenter.setBadgeCount`). The extension's badge arithmetic was run with `swiftc` on macOS; the Dart side is unit-tested.
+- 1.2.0 background action buttons: the iOS non-foreground action posting from `didReceive` (also after a background launch), `.authenticationRequired`, re-adding the notification on failure; Android `setAuthenticationRequired` buttons, the `PusheeActionReceiver` post and the cancel. The Dart side is unit-tested.
 - Android Keystore-backed storage (AES-GCM) across app updates, and the backup exclusion rules.
 - `FirebaseMessaging.deleteToken()` + `getToken()` yielding a new token for the 401 recovery.
 - The `firebase_messaging` conflict statement (which service wins when both are installed).

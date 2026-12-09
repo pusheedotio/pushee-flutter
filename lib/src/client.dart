@@ -15,7 +15,7 @@ import 'platform.dart';
 import 'validation.dart';
 
 /// Sent as `sdk_version` (`[0-9A-Za-z.+_-]`, at most 32 characters).
-const pusheeSdkVersion = '1.1.0+flutter';
+const pusheeSdkVersion = '1.2.0+flutter';
 
 /// Keys in the secure store. The iOS Notification Service Extension helper
 /// reads `app_key`, `subscriber_id` and `device_secret` under
@@ -40,6 +40,11 @@ abstract final class StorageKeys {
   /// `{"id": ..., "at": ISO-8601}`. Attached to custom events within
   /// [PusheeClient.attributionWindow].
   static const lastOpenedNotification = 'last_opened_notification';
+
+  /// Local only, read by the native layer: where background action buttons
+  /// post, as JSON `{"base": "https://...", "headers": {...}}` (see
+  /// [PusheeClient.setActionEndpoint]).
+  static const actionEndpoint = 'action_endpoint';
 
   /// Local only: the last in-app message list (body, `ETag`, subscriber id).
   static const inAppCache = InAppStorageKeys.cache;
@@ -480,6 +485,27 @@ class PusheeClient {
     'content',
     'about',
   };
+
+  /// Where background action buttons post: an action with a `path` is sent
+  /// as `POST [baseUrl]` + path with [headers] by the native layer, without
+  /// opening the app. Null forgets it (sign-out); then such buttons open the
+  /// app like any other. Only https; kept in the Keychain / Keystore.
+  Future<void> setActionEndpoint(
+    Uri? baseUrl, {
+    Map<String, String> headers = const {},
+  }) async {
+    if (baseUrl == null) {
+      await _platform.secureDelete(StorageKeys.actionEndpoint);
+      return;
+    }
+    if (baseUrl.scheme != 'https' || baseUrl.host.isEmpty) {
+      throw ArgumentError.value(baseUrl, 'baseUrl', 'must be an https URL');
+    }
+    await _platform.secureWrite(
+      StorageKeys.actionEndpoint,
+      jsonEncode({'base': baseUrl.toString(), 'headers': headers}),
+    );
+  }
 
   /// Sets the app icon badge (iOS) and the count the Notification Service
   /// Extension adds `pushee.badge_increment` to. No-op on Android.
