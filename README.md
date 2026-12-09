@@ -261,7 +261,7 @@ A rejected hash (422) asks the provider once more, then gives up; it is never re
 | iOS, push with image or buttons arrives while the app is not in the foreground | `received` from the Notification Service Extension |
 | iOS, plain push arrives in the background | none (iOS does not wake the app) |
 | Android, push arrives in the foreground | `received`; the SDK shows the notification (image, buttons) |
-| Android, push arrives in the background | none; FCM shows it **without action buttons** (a push with a background action is data-only, so the SDK shows it with its buttons) |
+| Android, push arrives in the background | none (Android does not run the app for it); FCM shows it **without action buttons** (a push with a background action is data-only, so the SDK shows it with its buttons). A tap still reports `clicked`, which also counts the push as received and opened |
 | Tap on the notification | `clicked` |
 | Tap on an action button | `clicked` with `action` |
 

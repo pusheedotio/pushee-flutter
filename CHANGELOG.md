@@ -1,3 +1,7 @@
+## 1.2.1
+
+- Inbox: after a sign-in or sign-out while the inbox was loading, the inbox no longer stays on its spinner; it reloads for the new user.
+
 ## 1.2.0
 
 * Background action buttons: a push action with a `path`

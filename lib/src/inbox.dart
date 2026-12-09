@@ -435,13 +435,21 @@ class PusheeInboxController extends ChangeNotifier {
   /// load again.
   Future<void> ownerChanged() async {
     _generation++;
+    // A refresh / loadMore still in flight belongs to the old generation: its
+    // `finally` no longer resets these flags, so reset them here (otherwise
+    // PusheeInbox keeps its spinner forever) and load again if one was running.
+    final wasLoading = _isLoading;
+    _isLoading = false;
+    _isLoadingMore = false;
     _messages = const [];
     _nextCursor = null;
     _error = null;
     final wasLoaded = _hasLoaded;
     _hasLoaded = false;
     _notify();
-    if (wasLoaded) {
+    // A mounted PusheeInbox (a listener) only loads in initState: without a
+    // reload here it would show its spinner forever (not loaded, no error).
+    if (wasLoaded || wasLoading || hasListeners) {
       await refresh();
     } else {
       await refreshUnreadCountQuietly();
