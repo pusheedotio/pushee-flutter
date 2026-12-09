@@ -1,3 +1,7 @@
+## Unreleased
+
+- Android: when the app has no launcher activity, the notification tap intent is limited to the app's own package instead of being an implicit intent.
+
 ## 1.1.0
 
 * Launch URL: a tap on a notification body (not an action button) opens the

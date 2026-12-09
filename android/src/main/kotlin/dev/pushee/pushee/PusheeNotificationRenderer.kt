@@ -224,7 +224,7 @@ internal object PusheeNotificationRenderer {
         slot: Int,
     ): PendingIntent {
         val intent = (context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?: Intent()).apply {
+            ?: Intent().setPackage(context.packageName)).apply {
             setPackage(context.packageName)
             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             data.forEach { (k, v) -> putExtra(k, v) }
