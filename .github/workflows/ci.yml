@@ -37,7 +37,8 @@ jobs:
       - name: Format
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze
-        run: flutter analyze
+        # Infos (upstream deprecation notices of newer Flutter releases) are reported, not fatal.
+        run: flutter analyze --no-fatal-infos
       - name: Test
         run: flutter test
       - name: Publish dry run
@@ -62,7 +63,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Build a debug APK
         working-directory: example
-        run: flutter build apk --debug
+        # The version check would fail an older tag when a newer Flutter raises its minimum
+        # Android Gradle Plugin; the build itself still has to succeed.
+        run: flutter build apk --debug --android-skip-build-dependency-validation
 
   ios:
     name: Example app (iOS simulator)
