@@ -1,3 +1,8 @@
+## 1.2.2
+
+- Android: `firebase-messaging` 26.0.3 (was 26.0.1), `androidx.core:core-ktx` 1.18.0 (was 1.17.0).
+- The `sdk_version` the SDK reports is 1.2.2 (1.2.1 still reported 1.2.0).
+
 ## 1.2.1
 
 - Inbox: after a sign-in or sign-out while the inbox was loading, the inbox no longer stays on its spinner; it reloads for the new user.

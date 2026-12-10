@@ -1,15 +1,15 @@
 group = "dev.pushee.pushee"
-version = "1.2.1"
+version = "1.2.2"
 
 buildscript {
-    val kotlinVersion = "2.4.0"
+    val kotlinVersion = "2.5.0"
     repositories {
         google()
         mavenCentral()
     }
 
     dependencies {
-        classpath("com.android.tools.build:gradle:9.1.0")
+        classpath("com.android.tools.build:gradle:9.5.3")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
     }
 }
@@ -75,9 +75,9 @@ dependencies {
     // The SDK owns push handling (PusheeMessagingService). The app supplies
     // its google-services.json and applies the com.google.gms.google-services
     // Gradle plugin; do not also install firebase_messaging.
-    implementation("com.google.firebase:firebase-messaging:26.0.1")
-    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
+    implementation("androidx.core:core-ktx:1.18.0")
 
     testImplementation("org.jetbrains.kotlin:kotlin-test")
-    testImplementation("org.mockito:mockito-core:5.0.0")
+    testImplementation("org.mockito:mockito-core:5.25.0")
 }

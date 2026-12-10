@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'pushee'
-  s.version          = '1.2.1'
+  s.version          = '1.2.2'
   s.summary          = 'Pushee push notifications for Flutter (iOS layer).'
   s.description      = <<-DESC
 APNs token, notification permission, UNUserNotificationCenter delegate and

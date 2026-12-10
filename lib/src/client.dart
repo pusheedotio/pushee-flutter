@@ -15,7 +15,7 @@ import 'platform.dart';
 import 'validation.dart';
 
 /// Sent as `sdk_version` (`[0-9A-Za-z.+_-]`, at most 32 characters).
-const pusheeSdkVersion = '1.2.0+flutter';
+const pusheeSdkVersion = '1.2.2+flutter';
 
 /// Keys in the secure store. The iOS Notification Service Extension helper
 /// reads `app_key`, `subscriber_id` and `device_secret` under

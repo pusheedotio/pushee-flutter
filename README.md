@@ -388,6 +388,8 @@ flutter test
 cd example && flutter build apk --debug && flutter build ios --no-codesign
 ```
 
+`test/contract_fixtures_test.dart` replays `test/contract/contract-rules.json`, the SDK contract fixtures shared by every Pushee SDK (retry rules, tag and event validation, payload parsing, launch URL safety); the maintainers keep that copy in sync with the API.
+
 Run the example:
 
 ```bash
