@@ -1,3 +1,8 @@
+## 1.3.0
+
+- Tags: when the project declared a type for a tag key and a value does not fit it, the server leaves that tag out and lists the key in `rejected_tags`. The SDK now logs those keys as a warning (never the values); the other tags are applied as before.
+- The `sdk_version` the SDK reports is 1.3.0.
+
 ## 1.2.2
 
 - Android: `firebase-messaging` 26.0.3 (was 26.0.1), `androidx.core:core-ktx` 1.18.0 (was 1.17.0).

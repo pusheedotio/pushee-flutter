@@ -447,6 +447,38 @@ void main() {
       expect(h.client.outbox, isEmpty);
       expect(h.errorLogs().last, contains('tags request refused'));
     });
+
+    test('rejected_tags is logged as a warning, not an error', () async {
+      h = Harness();
+      await h.start();
+      h.server.on('PUT tags', [
+        respond(200, {
+          'tags': {'plan': 'pro'},
+          'rejected_tags': ['level', 42, 'signup'],
+        }),
+      ]);
+      await h.client.setTags({'plan': 'pro', 'level': 'abc', 'signup': 'x'});
+      await h.client.idle();
+      final warnings = h.logs
+          .where((l) => l.$1 == PusheeLogLevel.warning)
+          .map((l) => l.$2)
+          .toList();
+      expect(warnings.single, contains('level, signup'));
+      expect(warnings.single, isNot(contains('abc')));
+      expect(h.errorLogs(), isEmpty);
+      expect(h.client.outbox, isEmpty);
+    });
+
+    test('a tags response without rejected_tags logs no warning', () async {
+      h = Harness();
+      await h.start();
+      h.server.on('PUT tags', [
+        respond(200, {'tags': {}, 'rejected_tags': 'garbage'}),
+      ]);
+      await h.client.setTags({'plan': 'pro'});
+      await h.client.idle();
+      expect(h.logs.where((l) => l.$1 == PusheeLogLevel.warning), isEmpty);
+    });
   });
 
   group('events and the offline queue', () {

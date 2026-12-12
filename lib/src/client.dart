@@ -15,7 +15,7 @@ import 'platform.dart';
 import 'validation.dart';
 
 /// Sent as `sdk_version` (`[0-9A-Za-z.+_-]`, at most 32 characters).
-const pusheeSdkVersion = '1.2.2+flutter';
+const pusheeSdkVersion = '1.3.0+flutter';
 
 /// Keys in the secure store. The iOS Notification Service Extension helper
 /// reads `app_key`, `subscriber_id` and `device_secret` under
@@ -1531,6 +1531,7 @@ class PusheeClient {
         _inFlight = null;
       }
       if (response.outcome == ApiOutcome.success) {
+        if (op.kind == OutboxKind.tags) _warnRejectedTags(response);
         _outbox.remove(op);
         await _saveOutbox();
         continue;
@@ -1584,6 +1585,20 @@ class PusheeClient {
         'dropped.',
       );
     }
+  }
+
+  /// A tag value that does not fit the type the project declared for its
+  /// key is left out, not refused: the server lists the keys in
+  /// `rejected_tags`. Only the keys are logged, never the values.
+  void _warnRejectedTags(ApiResponse response) {
+    final rejected = response.json?['rejected_tags'];
+    if (rejected is! List) return;
+    final keys = rejected.whereType<String>().toList();
+    if (keys.isEmpty) return;
+    log.warning(
+      'Tags left out because the value does not fit the type the project '
+      'declared: ${keys.join(', ')}.',
+    );
   }
 
   Future<ApiResponse> _send(OutboxOp op, String subscriberId, String secret) {
